@@ -81,6 +81,7 @@ class StatementParser(private val zone: ZoneId = ZoneId.systemDefault()) {
         val order = Cells.dateOrder(body.map { it.getOrElse(date) { "" } })
         val out = choices[ColumnRole.MONEY_OUT]
         val inn = choices[ColumnRole.MONEY_IN]
+        if (out == null && inn == null && choices[ColumnRole.AMOUNT] == null) return null
         val base = ColumnMapping(
             date = date,
             description = choices[ColumnRole.DESCRIPTION],
@@ -90,15 +91,15 @@ class StatementParser(private val zone: ZoneId = ZoneId.systemDefault()) {
             reference = choices[ColumnRole.REFERENCE],
             balance = choices[ColumnRole.BALANCE],
             dateOrder = order,
-        ).takeIf { out != null || inn != null || choices[ColumnRole.AMOUNT] != null } ?: return null
+        )
         val amount = base.amount ?: return base
         if (base.drCr != null) return base
         val signed = body.mapNotNull { Cells.amount(it.getOrElse(amount) { "" }) }.any { it.negative || it.marker != null }
         if (signed) return base
-        val balance = base.balance ?: return null
+        if (base.balance == null) return null
         val candidates = listOf(false, true).map { newest -> base.copy(directionFromBalance = true, newestFirst = newest) }
         return candidates.maxBy { m -> (read(table, mapping = m) as? StatementReadResult.Read)?.rows?.size ?: -1 }
-            .takeIf { m -> balance >= 0 && read(table, mapping = m) is StatementReadResult.Read }
+            .takeIf { m -> read(table, mapping = m) is StatementReadResult.Read }
     }
 
     /** Turns statement rows into detections for one of the user's accounts. */

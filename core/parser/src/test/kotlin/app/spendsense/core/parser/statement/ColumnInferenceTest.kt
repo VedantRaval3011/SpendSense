@@ -313,6 +313,7 @@ class MappingChoicesTest {
     fun unsignedAmountWithoutBalanceOrDrCrIsRefused() {
         assertNull(parser.mappingFromChoices(table, mapOf(ColumnRole.DATE to 0, ColumnRole.AMOUNT to 2)))
         assertNull(parser.mappingFromChoices(table, mapOf(ColumnRole.DESCRIPTION to 1, ColumnRole.AMOUNT to 2)), "A date column is required")
+        assertNull(parser.mappingFromChoices(table, mapOf(ColumnRole.DATE to 0)), "Only a date so far: not enough, and no crash")
     }
 
     @Test
