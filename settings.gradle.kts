@@ -39,6 +39,7 @@ include(":core:testing")
 include(":core:ui")
 include(":feature:dashboard")
 include(":feature:settings")
+include(":feature:transactions")
 
 check(JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {
     "SpendSense requires JDK 17+, but Gradle is running on JDK ${JavaVersion.current()}."

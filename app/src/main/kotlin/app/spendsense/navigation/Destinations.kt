@@ -15,6 +15,11 @@ enum class TopLevelDestination(val route: String, val label: String, val icon: I
 
 object Routes {
     const val SETTINGS = "settings"
-    const val ADD_EXPENSE = "add/expense"
-    const val ADD_INCOME = "add/income"
+
+    /** New transaction of a given type, optionally a refund of an expense. */
+    const val NEW_TRANSACTION = "transaction/new/{type}?refundOf={refundOf}"
+    const val EDIT_TRANSACTION = "transaction/edit/{transactionId}"
+
+    fun newTransaction(type: String, refundOf: Long = 0) = "transaction/new/$type?refundOf=$refundOf"
+    fun editTransaction(id: Long) = "transaction/edit/$id"
 }

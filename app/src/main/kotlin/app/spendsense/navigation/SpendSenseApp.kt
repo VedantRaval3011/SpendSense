@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,15 +36,20 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import app.spendsense.BuildConfig
 import app.spendsense.core.ui.component.EmptyState
 import app.spendsense.core.ui.component.SpendSenseIcons
 import app.spendsense.feature.dashboard.DashboardScreen
 import app.spendsense.feature.settings.SettingsScreen
+import app.spendsense.feature.transactions.editor.EditorArgs
+import app.spendsense.feature.transactions.editor.TransactionEditorScreen
+import app.spendsense.feature.transactions.history.TransactionsScreen
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,7 +102,10 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
         NavHost(navController = navController, startDestination = TopLevelDestination.HOME.route) {
             composable(TopLevelDestination.HOME.route) { DashboardScreen(contentPadding = padding) }
             composable(TopLevelDestination.TRANSACTIONS.route) {
-                Placeholder(padding, "Transaction history", "Search, filters, edit and delete arrive in step 1.4.")
+                TransactionsScreen(
+                    contentPadding = padding,
+                    onOpenTransaction = { id -> navController.navigate(Routes.editTransaction(id)) },
+                )
             }
             composable(TopLevelDestination.BUDGETS.route) {
                 Placeholder(padding, "Budgets", "Monthly, weekly and category budgets with alerts arrive in Phase 3.")
@@ -109,11 +116,30 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
             composable(Routes.SETTINGS) {
                 SettingsScreen(versionName = BuildConfig.VERSION_NAME, onBack = { navController.popBackStack() })
             }
-            composable(Routes.ADD_EXPENSE) {
-                FormPlaceholder("Add expense", onBack = { navController.popBackStack() })
+            composable(
+                Routes.NEW_TRANSACTION,
+                arguments = listOf(
+                    navArgument(EditorArgs.TYPE) { type = NavType.StringType },
+                    navArgument(EditorArgs.REFUND_OF) { type = NavType.LongType; defaultValue = 0L },
+                ),
+            ) {
+                TransactionEditorScreen(
+                    onDone = { navController.popBackStack() },
+                    onRecordRefund = { id -> navController.navigate(Routes.newTransaction("REFUND", refundOf = id)) },
+                )
             }
-            composable(Routes.ADD_INCOME) {
-                FormPlaceholder("Add income", onBack = { navController.popBackStack() })
+            composable(
+                Routes.EDIT_TRANSACTION,
+                arguments = listOf(navArgument(EditorArgs.TRANSACTION_ID) { type = NavType.LongType }),
+            ) {
+                TransactionEditorScreen(
+                    onDone = { navController.popBackStack() },
+                    onRecordRefund = { id ->
+                        navController.navigate(Routes.newTransaction("REFUND", refundOf = id)) {
+                            popUpTo(Routes.EDIT_TRANSACTION) { inclusive = true }
+                        }
+                    },
+                )
             }
         }
     }
@@ -129,8 +155,8 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
         }
         ModalBottomSheet(onDismissRequest = { showAddSheet = false }, sheetState = sheetState) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
-                AddOption("Add expense", "Money you spent", SpendSenseIcons.Expense) { choose(Routes.ADD_EXPENSE) }
-                AddOption("Add income", "Money you received", SpendSenseIcons.Income) { choose(Routes.ADD_INCOME) }
+                AddOption("Add expense", "Money you spent", SpendSenseIcons.Expense) { choose(Routes.newTransaction("EXPENSE")) }
+                AddOption("Add income", "Money you received", SpendSenseIcons.Income) { choose(Routes.newTransaction("INCOME")) }
             }
         }
     }
@@ -159,22 +185,5 @@ private fun AddOption(title: String, subtitle: String, icon: ImageVector, onClic
 private fun Placeholder(padding: PaddingValues, title: String, message: String) {
     Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center) {
         EmptyState(title = title, message = message)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FormPlaceholder(title: String, onBack: () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-            )
-        },
-    ) { padding ->
-        Placeholder(padding, title, "The full form (amount, merchant, category, account, date, payment method, notes) arrives in step 1.4.")
     }
 }
