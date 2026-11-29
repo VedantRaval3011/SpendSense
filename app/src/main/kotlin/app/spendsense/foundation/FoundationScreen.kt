@@ -67,6 +67,7 @@ internal fun FoundationContent(state: FoundationUiState) {
                     title = "Encrypted database ready",
                     lines = listOf(
                         "Categories: ${state.categoryCount}",
+                        "Accounts: ${state.accountCount}",
                         "Transactions: ${state.transactionCount}",
                         "Waiting for review: ${state.reviewCount}",
                     ),
@@ -85,7 +86,7 @@ internal fun FoundationContent(state: FoundationUiState) {
                 title = "Not in this build yet",
                 lines = listOf(
                     "SMS and notification capture (no permissions requested)",
-                    "Statement import, review queue and dashboard",
+                    "Dashboard, transactions, categories and accounts screens",
                 ),
             )
         }
@@ -113,6 +114,6 @@ private fun StatusCard(title: String, lines: List<String>, isError: Boolean = fa
 @Composable
 private fun FoundationPreview() {
     SpendSenseTheme(dynamicColor = false) {
-        FoundationContent(FoundationUiState.Ready(categoryCount = 27, transactionCount = 0, reviewCount = 0))
+        FoundationContent(FoundationUiState.Ready(categoryCount = 24, accountCount = 1, transactionCount = 0, reviewCount = 0))
     }
 }

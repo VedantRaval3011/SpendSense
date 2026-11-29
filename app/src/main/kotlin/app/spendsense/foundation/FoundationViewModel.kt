@@ -21,6 +21,7 @@ sealed interface FoundationUiState {
 
     data class Ready(
         val categoryCount: Int,
+        val accountCount: Int,
         val transactionCount: Int,
         val reviewCount: Int,
     ) : FoundationUiState
@@ -43,11 +44,12 @@ class FoundationViewModel @Inject constructor(
         val db = database.get()
         emitAll(
             combine(
-                db.categoryDao().observeCount(),
+                db.categoryDao().observeAll(),
+                db.accountDao().observeActive(),
                 db.transactionDao().observeVisibleCount(),
-                db.transactionDao().observeReviewCount(),
-            ) { categories, transactions, review ->
-                FoundationUiState.Ready(categories, transactions, review)
+                db.reviewDao().observeOpenCount(),
+            ) { categories, accounts, transactions, review ->
+                FoundationUiState.Ready(categories.size, accounts.size, transactions, review)
             },
         )
     }

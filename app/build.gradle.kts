@@ -42,7 +42,7 @@ android {
 }
 
 dependencies {
-    implementation(projects.core.model)
+    implementation(projects.core.domain)
     implementation(projects.core.database)
 
     implementation(libs.androidx.core.ktx)
