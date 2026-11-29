@@ -1,0 +1,20 @@
+# Gradle / build
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing: only the shared debug keystore is committed
+*.jks
+*.keystore
+!app/debug.keystore
+keystore.properties
