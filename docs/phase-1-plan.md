@@ -1,16 +1,57 @@
-# Phase 1 plan
+# Roadmap
 
-Phase 1 delivers a useful app **without any SMS or notification permission**: manual entry,
-CSV statement import, deduplication, merchant clean-up, category correction and a review queue.
-Each step ends with green CI and a test APK.
+Merges the master specification (Phases 1–4) with the earlier requirements list. Each step ends
+with tests run, a CI build and a test APK. A later phase starts only when the previous one is
+stable on a real phone.
+
+## Phase 1: manual finance app (no SMS or notification access)
+
+Goal: the spec's MVP. Create accounts, add income and expenses, custom categories and
+subcategories, edit and delete, summaries, balances, category analytics, offline, protected.
 
 | Step | Scope | Tests |
 | --- | --- | --- |
-| 1 ✔ | Project structure, Gradle convention plugins, CI, domain model, encrypted Room database, foundation screen | Model invariants, money parsing, key storage, DAO queries, spending maths |
-| 2 | `:core:domain`: merchant normaliser, deduplication engine, rule-based categoriser | Dedup across sources, time windows, reference numbers, refunds vs expenses; merchant alias cases |
-| 3 | `:core:data` repositories, manual add/edit, transaction list and detail, monthly summary | Repository tests with fakes, ViewModel tests |
-| 4 | CSV statement import (file picker, column mapping, import report) and review queue | Import of sample bank CSVs, duplicate skipping on re-import, review transitions |
-| 5 | Category correction with "apply to this merchant", merchant rename/merge, app lock | Correction propagation, user choices never overwritten |
+| 1.1 ✔ | Modules, Gradle convention plugins, CI with permission gate; domain model (all spec transaction types, splits, linked refunds, accounts with opening balances); `Ledger` accounting rules; validator; encrypted schema v1 with every spec entity | Income, expenses, balances, transfers, refunds, card purchases and repayments, loan repayments, splits, validation; DAO queries; SQL balances = Ledger; key storage |
+| 1.2 | `:core:data` repositories and use cases (save/edit/delete transaction with validation, accounts, categories), DataStore preferences | Repository and use-case tests with fakes |
+| 1.3 | `:core:ui` design system; app shell: bottom navigation (Home, Transactions, Budgets, Analytics), global Add button (Add Income / Add Expense), Settings | Navigation and ViewModel tests |
+| 1.4 | `:feature:transactions`, `:feature:income`: add/edit/delete expense and income with amount, merchant, category, subcategory, account, date, payment method, description, notes; transfers, card payments, loan repayments; splits; history with search and filters | Form validation, edit/delete flows |
+| 1.5 | `:feature:accounts` (create, edit, archive, opening and calculated balances); `:feature:categories` (custom categories and subcategories, icons, colours, rename, archive, limits) | Balance display, category limits and precedence |
+| 1.6 | `:feature:dashboard`, `:feature:analytics` (basic): month summary, income vs expenses, savings rate, category breakdown (Vico charts), account balances | Report calculations |
+| 1.7 | Security and data control: biometric app lock, CSV export, delete-all-data; `:feature:settings` | Lock state, export contents |
+| 1.8 | Real-device testing and fixes | Bug-fix regression tests |
 
-Phase 2 adds the capture module (SMS for the sideload/`full` flavor first, notifications from an
-allowlist of payment apps), the permission disclosure screens and the Play `play` flavor.
+## Phase 2: automation
+
+`:core:parser`, `:capture` (bank SMS in a sideload `full` flavor first, payment-app
+notifications from an allowlist, permission disclosure screens), merchant normalisation,
+the categorisation engine (spec priority order), the deduplication engine, refund and transfer
+detection, the review queue screen, and **CSV statement import** in `:import`.
+
+CSV import is pulled forward from Phase 4 because it is the only automatic path that needs no
+special permission, and it shares the same processing pipeline.
+
+## Phase 3: planning
+
+Budgets (weekly, monthly, custom, rollover, alerts), recurring transactions, financial goals,
+insights (trends, recurring payment detection, unusual spending, month-end estimate),
+attachments on transactions.
+
+## Phase 4: extended
+
+PDF statement import, advanced analytics and reports (CSV and PDF exports), optional
+user-controlled encrypted backup, family features, premium.
+
+## Earlier requirements: where each lands
+
+| # | Requirement | Where |
+| --- | --- | --- |
+| 1 | Offline-first | Done (architecture, no network permission) |
+| 2 | Don't store SMS text | Done (schema: fingerprints only; masked excerpt only while in review) |
+| 3 | Deduplication engine | Schema ready now; engine in Phase 2 |
+| 4 | Merchant normalisation, category correction | Manual correction in Phase 1 (1.4); normalisation and learning in Phase 2 |
+| 5 | Imports without SMS permission | CSV in Phase 2, PDF in Phase 4 |
+| 6 | Review queue | Schema ready now; screen in Phase 2 |
+| 7 | Source tracking | Done (`transaction_sources`) |
+| 8 | Distinct types | Done (8 types, accounting rules tested) |
+| 9 | No data leaves the device | Done (no INTERNET, CI gate, no backups) |
+| 10 | Parsing and dedup tests | Phase 2, with the engines |

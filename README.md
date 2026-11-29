@@ -1,8 +1,8 @@
 # SpendSense
 
-An offline-first, privacy-first Android expense tracker. It builds a transaction history from
-bank statements, payment notifications and (where Google Play allows) bank SMS, entirely on
-the phone.
+An offline-first, privacy-first personal finance app for Android. It works fully by hand
+(accounts, income, expenses, custom categories), and later automates entry from bank SMS
+(where Google Play allows), payment notifications and statements, entirely on the phone.
 
 **Privacy promise for the initial release:** the app has no internet permission, the database
 is encrypted with SQLCipher, and nothing is included in cloud backups. Financial data cannot
@@ -10,8 +10,8 @@ leave the device.
 
 ## Status
 
-Phase 1, step 1: project structure, build, CI and the encrypted database. See
-[docs/phase-1-plan.md](docs/phase-1-plan.md).
+Phase 1, step 1.1: project structure, build, CI, domain model with accounting rules, and the
+encrypted database. See the [roadmap](docs/phase-1-plan.md).
 
 ## Stack
 
@@ -23,11 +23,12 @@ minSdk 26, targetSdk 36. Built with Gradle 9.7 and AGP 9.3.
 | Module | Kind | Holds |
 | --- | --- | --- |
 | `:app` | Android app | Activity, navigation, theme, screens (for now a foundation status screen) |
-| `:core:model` | Pure Kotlin | Domain types: `Money`, `TransactionType`, `Direction`, `TransactionSource`, review states |
-| `:core:database` | Android library | Room schema, DAOs, SQLCipher encryption, Keystore-protected key |
+| `:core:domain` | Pure Kotlin | Models, accounting rules (`Ledger`), validation |
+| `:core:security` | Android library | Keystore-protected database key |
+| `:core:database` | Android library | Room schema v1 (all spec entities), DAOs, SQLCipher encryption |
 | `build-logic` | Gradle included build | Convention plugins shared by all modules |
 
-Planned modules are listed in [docs/architecture.md](docs/architecture.md).
+Planned modules are listed in [docs/decisions/0004-modules.md](docs/decisions/0004-modules.md).
 
 ## Building
 

@@ -16,38 +16,36 @@
 6. **Pure Kotlin where possible.** Parsing, deduplication, merchant normalisation and
    categorisation live in modules with no Android dependency, so they are fast to unit-test.
 
-## Modules
+## Layers and modules
 
-```
-:app                      Activity, navigation, theme
-:core:model        (JVM)  Domain types                                   ✔ step 1
-:core:database            Room + SQLCipher, DAOs, key management         ✔ step 1
-:core:domain       (JVM)  Dedup engine, merchant normaliser, categoriser   step 2
-:core:data                Repositories: the only API features use          step 3
-:core:designsystem        Shared Compose components                        step 3
-:feature:transactions     List, detail, manual entry, category correction  steps 3, 5
-:feature:review           Review queue                                     step 4
-:feature:import           CSV statement import (works without SMS access)  step 4
-:core:parser       (JVM)  Bank SMS / notification parsers                  Phase 2
-:capture                  SMS receiver, notification listener, workers     Phase 2
-```
+MVVM with Clean Architecture: Compose screens → ViewModels → use cases (`:core:domain`) →
+repository interfaces (`:core:domain`) implemented in `:core:data` → DAOs (`:core:database`).
+Dependencies point inwards only; `:core:domain` depends on nothing. The module list and the step
+each one arrives in are in [decisions/0004-modules.md](decisions/0004-modules.md).
 
-Dependencies point downwards only: features → data → domain/database → model.
+## Accounting
+
+All money arithmetic is in `Ledger` (`:core:domain`). Transaction types and the rules that prevent
+double counting are in [decisions/0003-transaction-types.md](decisions/0003-transaction-types.md).
 
 ## Data model (schema v1)
 
-| Table | Purpose |
-| --- | --- |
-| `transactions` | One row per real-world money movement: amount (paise), direction, type, channel, time, account, merchant, category (+ how it was chosen), reference number, review status and reasons, confidence, first source |
-| `transaction_observations` | Each sighting of a transaction by a source (SMS, notification, CSV, PDF, manual) with origin, time, confidence, parser version and a unique fingerprint. **No message text.** |
-| `accounts` | User's bank accounts, cards and wallets; last four digits only |
-| `merchants` / `merchant_aliases` | Canonical merchants and the normalised raw strings that map to them |
-| `categories` | Built-in (stable `system_key`) and user categories |
-| `category_corrections` | History of the user re-categorising, used to learn merchant rules |
-| `import_batches` | One row per statement import with added/duplicate/review/failed counts |
+| Table | Spec entity | Purpose |
+| --- | --- | --- |
+| `accounts` | Account | Savings, current, cash, credit card, loan, other; opening balance (signed), last four digits only, archive |
+| `transactions` | Transaction | Type, direction, amount (paise), time, account and counter account, merchant, description, note, category/subcategory with source and confidence, payment method, reference number, linked refund original, recurring rule, status, first source, user-edited flag, created/updated times |
+| `transaction_splits` | TransactionSplit | Parts of a split transaction; must add up to the amount |
+| `transaction_sources` | TransactionSource | Each sighting (manual, SMS, notification, CSV, PDF, recurring) with origin, time, confidence, parser version, unique fingerprint. **No message text** |
+| `detection_reviews` | DetectionReview | Review queue entry: reasons, confidence, masked excerpt (deleted on resolution), resolution |
+| `categories` / `subcategories` | Category / Subcategory | Built-in (stable key, still editable) and custom; icon, colour, order, archive |
+| `merchants` / `merchant_aliases` | Merchant | Canonical merchants and the spellings that map to them |
+| `merchant_rules` | MerchantRule | Categorisation rules with origin (user, preference, learned, default, keyword) and confirmation count |
+| `budgets` | Budget | Overall or category budgets: weekly, monthly, custom, rollover, alert threshold |
+| `financial_goals` | FinancialGoal | Target amount and date, optional linked account |
+| `recurring_rules` | RecurringRule | Repeating income/expense with frequency, interval, next due date |
+| `import_history` | ImportHistory | One row per statement import with outcome counts |
 
-`transactions.review_snippet` is the one exception to "no message text": a masked excerpt kept only
-while a transaction waits for review, and cleared the moment the review is resolved.
+Seeded on first launch: 16 expense and 8 income categories (with subcategories) and a Cash account.
 
 ## Security
 
