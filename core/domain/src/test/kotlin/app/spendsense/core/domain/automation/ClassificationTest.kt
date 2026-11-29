@@ -31,6 +31,14 @@ class ClassificationTest {
     }
 
     @Test
+    fun threeDigitEndingsMatch() {
+        assertEquals(bank, AccountResolver.resolve("234", null, accounts), "ICICI-style XX234")
+        val other = Account(9, "ICICI Savings", AccountType.SAVINGS, institution = "ICICI Bank", lastFourDigits = "5234")
+        assertNull(AccountResolver.resolve("234", null, accounts + other), "two accounts end in 234")
+        assertEquals(other, AccountResolver.resolve("234", "ICICI Bank", accounts + other))
+    }
+
+    @Test
     fun purchasesIncomeAndRefundsKeepTheirTypes() {
         assertEquals(TransactionType.EXPENSE, TypeClassifier.classify(detection(DetectionKind.PURCHASE), accounts).type)
         assertEquals(TransactionType.INCOME, TypeClassifier.classify(detection(DetectionKind.SALARY), accounts).type)
@@ -87,5 +95,6 @@ class ClassificationTest {
     fun detectionsRejectImpossibleInput() {
         assertFailsWith<IllegalArgumentException> { detection(DetectionKind.PURCHASE, direction = Direction.CREDIT) }
         assertFailsWith<IllegalArgumentException> { detection(DetectionKind.PURCHASE, last4 = "123456") }
+        assertFailsWith<IllegalArgumentException> { detection(DetectionKind.PURCHASE, last4 = "12") }
     }
 }

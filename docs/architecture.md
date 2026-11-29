@@ -28,6 +28,26 @@ each one arrives in are in [decisions/0004-modules.md](decisions/0004-modules.md
 All money arithmetic is in `Ledger` (`:core:domain`). Transaction types and the rules that prevent
 double counting are in [decisions/0003-transaction-types.md](decisions/0003-transaction-types.md).
 
+## Parsing (`:core:parser`)
+
+Pure Kotlin, no Android. `SmsParser` and `NotificationParser` turn text into a `Detection` or an
+`Ignored(reason)`; the automation pipeline (ADR 0006) does the rest. The rules are plain regular
+expressions, each covered by a sample message in `SmsParserTest` / `NotificationParserTest`.
+
+- **Ignored:** OTPs, declined or failed payments, reminders and statements ("is due", "will be
+  debited"), mandate set-ups, promotions, payment (collect) requests, personal phone numbers.
+  A transaction alert's "Not you? … never share your OTP" footer is not read for these rules.
+- **Kept:** amount (never the balance or limit), direction, 3–4 digit account/card ending, second
+  account ending, counterparty, labelled reference number, date and time, payment method, bank.
+- **Kind and confidence:** a card spend, a merchant name or a shop/QR UPI ID is a purchase; a
+  person's name or phone-number UPI ID is a transfer out; an ID that could be either, and any
+  unexplained credit, gets confidence 80 and goes to the review queue.
+- **Privacy:** the message text is discarded. Only a SHA-256 fingerprint (for duplicates) and a
+  masked excerpt (balances, account and reference numbers, UPI IDs and phone numbers hidden; the
+  amount kept) leave the parser, and the excerpt is deleted when the review is resolved.
+- **Notifications** are read only from an allowlist of UPI apps (Google Pay, PhonePe, Paytm,
+  BHIM, Amazon Pay, CRED, MobiKwik).
+
 ## Data model (schema v1)
 
 | Table | Spec entity | Purpose |

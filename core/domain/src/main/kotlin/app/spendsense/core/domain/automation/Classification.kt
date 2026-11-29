@@ -6,11 +6,14 @@ import app.spendsense.core.domain.model.Direction
 import app.spendsense.core.domain.model.ReviewReason
 import app.spendsense.core.domain.model.TransactionType
 
-/** Finds the user's own account a detection refers to. Only active accounts are considered. */
+/**
+ * Finds the user's own account a detection refers to, by the ending digits the bank shows (three
+ * or four). Only active accounts are considered; ambiguity is settled by bank name or not at all.
+ */
 object AccountResolver {
-    fun resolve(last4: String?, institution: String?, accounts: List<Account>): Account? {
-        if (last4 == null) return null
-        val matches = accounts.filter { !it.isArchived && it.lastFourDigits == last4 }
+    fun resolve(suffix: String?, institution: String?, accounts: List<Account>): Account? {
+        if (suffix == null) return null
+        val matches = matching(suffix, accounts)
         if (matches.size <= 1) return matches.firstOrNull()
         // Same last four digits at two banks: use the institution to choose, otherwise give up.
         if (institution.isNullOrBlank()) return null
@@ -19,6 +22,9 @@ object AccountResolver {
             !bank.isNullOrBlank() && (bank.contains(institution, ignoreCase = true) || institution.contains(bank, ignoreCase = true))
         }.singleOrNull()
     }
+
+    fun matching(suffix: String, accounts: List<Account>): List<Account> =
+        accounts.filter { !it.isArchived && it.lastFourDigits?.endsWith(suffix) == true }
 }
 
 /** A detection mapped onto the domain's transaction types and the user's accounts. */
@@ -43,8 +49,8 @@ object TypeClassifier {
 
     fun classify(detection: Detection, accounts: List<Account>): Classification {
         val active = accounts.filterNot { it.isArchived }
-        val own = AccountResolver.resolve(detection.accountLast4, detection.institution, active)
-        val other = detection.counterpartyLast4?.let { last4 -> active.filter { it.lastFourDigits == last4 && it.id != own?.id }.singleOrNull() }
+        val own = AccountResolver.resolve(detection.accountSuffix, detection.institution, active)
+        val other = detection.counterpartySuffix?.let { suffix -> AccountResolver.matching(suffix, active).filter { it.id != own?.id }.singleOrNull() }
         val missingAccount = if (own == null) setOf(ReviewReason.UNKNOWN_ACCOUNT) else emptySet()
 
         fun simple(type: TransactionType, extra: Set<ReviewReason> = emptySet()) =
@@ -78,7 +84,7 @@ object TypeClassifier {
             }
             DetectionKind.CARD_BILL_PAYMENT -> {
                 val card = other?.takeIf { it.type == AccountType.CREDIT_CARD }
-                    ?: active.filter { it.type == AccountType.CREDIT_CARD }.singleOrNull().takeIf { detection.counterpartyLast4 == null }
+                    ?: active.filter { it.type == AccountType.CREDIT_CARD }.singleOrNull().takeIf { detection.counterpartySuffix == null }
                 if (card != null && own != null && card.id != own.id) moveTo(card)
                 else simple(TransactionType.UNKNOWN, setOf(ReviewReason.UNKNOWN_ACCOUNT)).copy(isOutgoingLeg = own != null)
             }

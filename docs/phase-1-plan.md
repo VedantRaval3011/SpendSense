@@ -28,7 +28,7 @@ required before any release** (app lock, CSV export, delete-all-data, and real-d
 | Step | Scope | Tests |
 | --- | --- | --- |
 | 2.1 ✔ | Shared processing pipeline in `:core:domain`: merchant normalisation, categorisation engine in the spec's priority order, learning from repeated user choices, duplicate detection, own-account transfer and card-bill pairing, refund linking, review policy; repositories for merchants, rules and reviews (no schema change) | Every rule in isolation plus the pipeline end to end on the real database |
-| 2.2 | `:core:parser`: bank SMS and payment-app notification parsers (India first), fingerprints and masked excerpts | Corpus of real-format messages per bank and app |
+| 2.2 | `:core:parser`: bank SMS and payment-app notification parsers (India first), fingerprints and masked excerpts | Corpus of real-format messages per bank and app — **done:** 28 parser tests (ICICI, BOB, HDFC, SBI, Axis, Kotak; Google Pay, PhonePe) |
 | 2.3 | Review queue screen: confirm, edit, reject, merge duplicates; category suggestions that teach the engine | ViewModel tests |
 | 2.4 | `:import`: CSV statement import with column mapping, through the same pipeline (no permissions needed) | Sample bank CSVs, re-import skips duplicates |
 | 2.5 | `:capture`: notification listener for allowlisted payment apps, SMS receiver and inbox scan in the sideload `full` flavor, permission disclosure screens, `play` flavor without SMS | Flavor permission gates in CI, capture tests |

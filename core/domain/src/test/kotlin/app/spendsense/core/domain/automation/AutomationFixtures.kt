@@ -42,9 +42,9 @@ object AutomationFixtures {
         direction = direction,
         kind = kind,
         confidence = Confidence(confidence),
-        accountLast4 = last4,
+        accountSuffix = last4,
         counterparty = counterparty,
-        counterpartyLast4 = counterLast4,
+        counterpartySuffix = counterLast4,
         referenceNumber = ref,
         dateOnly = dateOnly,
     )

@@ -18,6 +18,16 @@ class MerchantNormalizerTest {
     }
 
     @Test
+    fun cardDescriptorsFromBankSms() {
+        assertEquals("spotify", MerchantNormalizer.key("MSI*SPOTIFYIN"))
+        assertEquals("Spotify", MerchantNormalizer.displayName("MSI*SPOTIFYIN"))
+        assertEquals("netflix", MerchantNormalizer.key("NETFLIXINDIA"))
+        // Only known brands lose a trailing "in": an unknown word is left alone.
+        assertEquals("cabin", MerchantNormalizer.key("CABIN"))
+        assertEquals("chai point", MerchantNormalizer.key("SQ*CHAI POINT"))
+    }
+
+    @Test
     fun keepsTheTextWhenEverythingIsNoise() {
         assertEquals("paytm", MerchantNormalizer.key("PAYTM"))
         assertEquals("", MerchantNormalizer.key("   "))

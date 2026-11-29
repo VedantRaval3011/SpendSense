@@ -8,6 +8,8 @@ package app.spendsense.core.domain.automation
 object MerchantNormalizer {
 
     private val upiHandle = Regex("""@[a-z0-9._\-]+""")
+    /** Short payment-aggregator codes in card descriptors: "MSI*SPOTIFYIN", "SQ*CAFE", "PYU*ZOMATO". */
+    private val shortCodePrefix = Regex("""\b[a-z]{2,4}\*(?=[a-z])""")
     private val gatewayPrefix = Regex("""\b(razorpay|rzp|payu|cashfree|ccavenue|billdesk|paytm|phonepe|gpay|googlepay|bharatpe|pinelabs)\b\s*\*?""")
     private val channelWords = setOf(
         "upi", "pos", "ecom", "imps", "neft", "rtgs", "ach", "nach", "vps", "ips", "mmt", "bbps",
@@ -24,11 +26,24 @@ object MerchantNormalizer {
     private fun tokens(raw: String, dropGeneric: Boolean): List<String> = raw.lowercase()
         .replace(upiHandle, " ")
         .replace(gatewayPrefix, " ")
+        .replace(shortCodePrefix, " ")
         .replace(Regex("""[^a-z0-9]+"""), " ")
         .split(' ')
         .filter { it.isNotBlank() }
         .filterNot { token -> token.count(Char::isDigit) >= 3 } // card numbers, refs, terminal ids
         .filterNot { it in channelWords || it in legalWords || (dropGeneric && it in genericWords) }
+        .map(::withoutCountrySuffix)
+
+    /** Card descriptors glue the country on: "SPOTIFYIN", "NETFLIXINDIA". Only stripped for known brands. */
+    private fun withoutCountrySuffix(token: String): String {
+        for (suffix in listOf("india", "in")) {
+            if (token.length > suffix.length + 2 && token.endsWith(suffix)) {
+                val stem = token.dropLast(suffix.length)
+                if (DefaultMerchants.isBrandWord(stem)) return stem
+            }
+        }
+        return token
+    }
 
     /** Lower-case, punctuation-free, without payment-rail noise, digit runs or corporate suffixes. */
     fun key(raw: String): String {

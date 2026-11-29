@@ -32,6 +32,7 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 include(":app")
 include(":core:domain")
+include(":core:parser")
 include(":core:security")
 include(":core:database")
 include(":core:data")

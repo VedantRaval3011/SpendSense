@@ -80,7 +80,7 @@ class AutomationIntegrationTest {
         Detection(
             source = source, fingerprint = fp, occurredAt = at, amount = Money(rupees * 100),
             direction = kind.direction ?: Direction.DEBIT, kind = kind, confidence = Confidence(95),
-            accountLast4 = last4, counterparty = counterparty, maskedExcerpt = "Rs.${rupees}.00 debited A/c XX1234",
+            accountSuffix = last4, counterparty = counterparty, maskedExcerpt = "Rs.${rupees}.00 debited A/c XX1234",
         )
 
     @Test

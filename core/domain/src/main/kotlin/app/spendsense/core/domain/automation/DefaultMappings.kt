@@ -82,6 +82,10 @@ object DefaultMerchants {
         KnownMerchant("lic", "LIC", "insurance"),
     ).sortedByDescending { it.phrase.length }
 
+    private val singleWordPhrases: Set<String> by lazy { all.map { it.phrase }.filter { ' ' !in it }.toSet() }
+
+    fun isBrandWord(word: String): Boolean = word in singleWordPhrases
+
     fun match(merchantKey: String): KnownMerchant? = all.firstOrNull { MerchantNormalizer.containsPhrase(merchantKey, it.phrase) }
 }
 

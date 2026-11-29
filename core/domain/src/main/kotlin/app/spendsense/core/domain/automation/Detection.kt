@@ -38,13 +38,16 @@ data class Detection(
     val origin: String? = null,
     /** Statement rows often have a date but no time; matching then works by day. */
     val dateOnly: Boolean = false,
-    /** Last four digits of the user's own account or card that the message is about. */
-    val accountLast4: String? = null,
+    /**
+     * Ending digits of the user's own account or card the message is about. Banks show three
+     * (ICICI "XX297") or four ("XXXXXX7180").
+     */
+    val accountSuffix: String? = null,
     val institution: String? = null,
     /** Merchant, payee or payer as written in the message. */
     val counterparty: String? = null,
-    /** Last four digits of a second account mentioned (the card being paid, the account credited…). */
-    val counterpartyLast4: String? = null,
+    /** Ending digits (3–4) of a second account mentioned (the card being paid, the account credited…). */
+    val counterpartySuffix: String? = null,
     val referenceNumber: String? = null,
     val paymentMethod: PaymentMethod? = null,
     /** Statement narration or other free text useful for keyword categorisation. */
@@ -56,7 +59,11 @@ data class Detection(
     init {
         require(amount.minorUnits > 0) { "A detection needs a positive amount" }
         require(kind.direction == null || kind.direction == direction) { "$kind must be a ${kind.direction}" }
-        require(accountLast4 == null || accountLast4.matches(Regex("""\d{4}"""))) { "Only last four digits" }
-        require(counterpartyLast4 == null || counterpartyLast4.matches(Regex("""\d{4}"""))) { "Only last four digits" }
+        require(accountSuffix == null || accountSuffix.matches(SUFFIX)) { "Account ending must be 3 or 4 digits" }
+        require(counterpartySuffix == null || counterpartySuffix.matches(SUFFIX)) { "Account ending must be 3 or 4 digits" }
+    }
+
+    private companion object {
+        val SUFFIX = Regex("""\d{3,4}""")
     }
 }
