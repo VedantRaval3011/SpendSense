@@ -2,7 +2,10 @@ package app.spendsense.foundation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.spendsense.core.database.SpendSenseDatabase
+import app.spendsense.core.domain.model.TransactionStatus
+import app.spendsense.core.domain.repository.CategoryRepository
+import app.spendsense.core.domain.repository.TransactionRepository
+import app.spendsense.core.domain.usecase.ObserveAccountsUseCase
 import dagger.Lazy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -30,30 +33,39 @@ sealed interface FoundationUiState {
 }
 
 /**
- * Proves the foundation works on a real phone: the encrypted database opens, is seeded,
- * and can be queried. Replaced by the dashboard once repositories exist (Phase 1, step 3).
+ * Proves the foundation works on a real phone: the encrypted database opens, is seeded, and
+ * can be queried through the data layer. Replaced by the dashboard in step 1.6.
  */
 @HiltViewModel
 class FoundationViewModel @Inject constructor(
-    // Lazy so that key unwrapping and database opening happen off the main thread,
+    // Lazy so that unwrapping the key and opening the database happen off the main thread,
     // and a key failure is shown on screen instead of crashing at injection time.
-    database: Lazy<SpendSenseDatabase>,
+    private val categories: Lazy<CategoryRepository>,
+    private val accounts: Lazy<ObserveAccountsUseCase>,
+    private val transactions: Lazy<TransactionRepository>,
 ) : ViewModel() {
 
-    val uiState: StateFlow<FoundationUiState> = flow {
-        val db = database.get()
+    val uiState: StateFlow<FoundationUiState> = flow<FoundationUiState> {
         emitAll(
             combine(
-                db.categoryDao().observeAll(),
-                db.accountDao().observeActive(),
-                db.transactionDao().observeVisibleCount(),
-                db.reviewDao().observeOpenCount(),
-            ) { categories, accounts, transactions, review ->
-                FoundationUiState.Ready(categories.size, accounts.size, transactions, review)
+                categories.get().observeAllCategories(),
+                accounts.get().invoke(),
+                transactions.get().observeRecent(limit = MAX_COUNTED),
+            ) { categoryList, overview, recent ->
+                FoundationUiState.Ready(
+                    categoryCount = categoryList.size,
+                    accountCount = overview.accounts.size,
+                    transactionCount = recent.size,
+                    reviewCount = recent.count { it.status == TransactionStatus.PENDING_REVIEW },
+                )
             },
         )
     }
         .flowOn(Dispatchers.IO)
         .catch { emit(FoundationUiState.Failed(it.message ?: it::class.java.simpleName)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FoundationUiState.Loading)
+
+    private companion object {
+        const val MAX_COUNTED = 10_000
+    }
 }
