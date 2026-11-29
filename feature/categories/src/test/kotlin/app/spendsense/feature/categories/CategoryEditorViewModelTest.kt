@@ -34,6 +34,7 @@ class CategoryEditorViewModelTest {
     @Test
     fun createsACustomIncomeCategoryWithIconAndColour() = runTest(UnconfinedTestDispatcher()) {
         val vm = editor(CategoryArgs.KIND to "INCOME")
+        backgroundScope.launch { vm.uiState.collect {} }
         vm.onNameChange("Tutoring")
         vm.onIconChange("create")
         vm.onColorChange(0xFF5C6BC0)
@@ -66,6 +67,7 @@ class CategoryEditorViewModelTest {
     @Test
     fun duplicateNameIsReported() = runTest(UnconfinedTestDispatcher()) {
         val vm = editor()
+        backgroundScope.launch { vm.uiState.collect {} }
         vm.onNameChange("food & dining")
         vm.save()
         assertEquals(CategorySaveResult.DuplicateName, vm.uiState.value.error)
