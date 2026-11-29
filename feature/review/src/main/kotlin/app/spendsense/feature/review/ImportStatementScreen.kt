@@ -28,9 +28,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.spendsense.core.domain.model.Direction
+import app.spendsense.core.parser.statement.ColumnRole
 import app.spendsense.core.ui.component.LabelValueRow
 import app.spendsense.core.ui.component.PickerField
 import app.spendsense.core.ui.component.PickerOption
@@ -100,7 +106,15 @@ fun ImportStatementScreen(
                     Text(stage.message, color = MaterialTheme.colorScheme.error)
                     ChooseFile(onPick = ::pick, enabled = state.accountId != null)
                 }
-                is ImportStage.Preview -> PreviewCard(stage.preview, canImport = state.accountId != null, onImport = viewModel::import, onCancel = viewModel::startOver)
+                is ImportStage.Preview -> PreviewCard(
+                    preview = stage.preview,
+                    canImport = state.accountId != null,
+                    onImport = viewModel::import,
+                    onCancel = viewModel::startOver,
+                    onChoose = viewModel::chooseColumn,
+                    onSwap = viewModel::swapMoneyColumns,
+                )
+                is ImportStage.ChooseColumns -> ChooseColumnsCard(stage.layout, onChoose = viewModel::chooseColumn, onCancel = viewModel::startOver)
                 is ImportStage.Importing -> {
                     Text("Importing ${stage.done} of ${stage.total}…")
                     LinearProgressIndicator(progress = { if (stage.total == 0) 0f else stage.done / stage.total.toFloat() }, modifier = Modifier.fillMaxWidth())
@@ -147,7 +161,16 @@ private fun ChooseFile(onPick: () -> Unit, enabled: Boolean) {
 }
 
 @Composable
-private fun PreviewCard(preview: StatementPreview, canImport: Boolean, onImport: () -> Unit, onCancel: () -> Unit) {
+private fun PreviewCard(
+    preview: StatementPreview,
+    canImport: Boolean,
+    onImport: () -> Unit,
+    onCancel: () -> Unit,
+    onChoose: (ColumnRole, Int?) -> Unit,
+    onSwap: () -> Unit,
+) {
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val report = preview.report
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(preview.fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -158,8 +181,25 @@ private fun PreviewCard(preview: StatementPreview, canImport: Boolean, onImport:
                 Text("${preview.skippedLines} other lines (totals, notes) will be skipped.", style = MaterialTheme.typography.bodySmall)
             }
             HorizontalDivider()
-            Text("Columns found", style = MaterialTheme.typography.labelLarge)
-            preview.columns.forEach { (what, header) -> LabelValueRow(what, header) }
+            when {
+                report.remembered -> Confidence("Using the layout you confirmed for this bank before.", good = true)
+                report.balanceVerified -> Confidence("Columns checked: the balance adds up on ${report.balanceMatches} of ${report.balanceChecked} lines.", good = true)
+                else -> Confidence("Please check the columns and the first lines below before importing.", good = false)
+            }
+            report.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Columns", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                TextButton(onClick = { editing = !editing }) { Text(if (editing) "Done" else "Change") }
+            }
+            if (editing) {
+                ColumnEditor(preview.layout, onChoose)
+                if (ColumnRole.MONEY_OUT in preview.layout.choices || ColumnRole.MONEY_IN in preview.layout.choices) {
+                    OutlinedButton(onClick = onSwap, modifier = Modifier.fillMaxWidth()) { Text("Swap money out and money in") }
+                }
+            } else {
+                preview.columns.forEach { (what, header) -> LabelValueRow(what, header) }
+            }
             HorizontalDivider()
             Text("First lines", style = MaterialTheme.typography.labelLarge)
             preview.sample.forEach { row ->
@@ -183,6 +223,55 @@ private fun PreviewCard(preview: StatementPreview, canImport: Boolean, onImport:
             OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Choose a different file") }
         }
     }
+}
+
+@Composable
+private fun ChooseColumnsCard(layout: StatementLayout, onChoose: (ColumnRole, Int?) -> Unit, onCancel: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(layout.fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "SpendSense found dates and amounts but needs you to say which column is which. This is remembered for the next file from this bank.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            layout.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            ColumnEditor(layout, onChoose)
+            OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Choose a different file") }
+        }
+    }
+}
+
+/** One picker per role; each lists the file's columns with a sample value so they can be told apart. */
+@Composable
+private fun ColumnEditor(layout: StatementLayout, onChoose: (ColumnRole, Int?) -> Unit) {
+    val options = listOf(PickerOption<Int?>(null, "Not in this file")) + layout.columns.map { c ->
+        PickerOption<Int?>(c.index, if (c.samples.isEmpty()) c.label else "${c.label} (e.g. ${c.samples.first().take(24)})")
+    }
+    ColumnRole.entries.forEach { role ->
+        val selected = layout.choices[role]
+        PickerField(
+            label = roleLabel(role) + roleHint(role),
+            selectedLabel = selected?.let { i -> layout.columns.getOrNull(i)?.label } ?: "Not in this file",
+            options = options,
+            onSelect = { onChoose(role, it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private fun roleHint(role: ColumnRole): String = when (role) {
+    ColumnRole.AMOUNT -> " (one column for both)"
+    ColumnRole.DEBIT_CREDIT -> " (Dr/Cr words)"
+    else -> ""
+}
+
+@Composable
+private fun Confidence(text: String, good: Boolean) {
+    Text(
+        (if (good) "✓ " else "⚠ ") + text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (good) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+    )
 }
 
 private fun displayName(context: Context, uri: Uri): String =

@@ -25,7 +25,7 @@ object SpreadsheetReader {
         StatementFormat.XLSX -> XlsxReader.read(bytes)
         StatementFormat.HTML -> HtmlTableReader.read(decode(bytes))
         StatementFormat.CSV -> listOf(CsvReader.read(decode(bytes)))
-    }
+    }.map { table -> table.take(Limits.MAX_ROWS).map { row -> if (row.size > Limits.MAX_COLUMNS) row.take(Limits.MAX_COLUMNS) else row } }
 
     /** UTF-8 (with or without BOM) or UTF-16 with BOM; anything else falls back to Windows-1252. */
     fun decode(bytes: ByteArray): String = when {
@@ -77,6 +77,39 @@ internal object HtmlTableReader {
                 else -> m.value
             }
         }
+    }
+}
+
+/** Bounds on what a statement can be, so a damaged or hostile file can't exhaust memory. */
+internal object Limits {
+    const val MAX_COLUMNS = 256
+    const val MAX_ROWS = 100_000
+}
+
+/**
+ * Spreadsheets store dates as day numbers; only the cell's number format says a number is a date.
+ * Date cells are written out as ISO text ("2026-11-05", with a time if there is one), so an
+ * amount like 46,327.00 can never be mistaken for a date.
+ */
+internal object ExcelDates {
+    private val builtInDateFormats = (14..22).toSet() + (27..36) + (45..47) + (50..58)
+    private val epoch: java.time.LocalDateTime = java.time.LocalDate.of(1899, 12, 30).atStartOfDay()
+
+    fun isDateFormat(id: Int, code: String?): Boolean {
+        if (id in builtInDateFormats) return true
+        if (code == null) return false
+        // Ignore quoted text, escapes and [colour]/[locale] sections, then look for date/time letters.
+        val bare = code.replace(Regex(""""[^"]*"|\\.|\[[^\]]*]"""), "").lowercase()
+        if (bare.contains("general") || bare.isBlank()) return false
+        return bare.any { it == 'd' || it == 'y' } || (bare.contains('m') && bare.contains('h'))
+    }
+
+    fun text(serial: Double): String {
+        if (serial < 1 || serial > 2_958_465) return excelNumber(serial)
+        val millis = Math.round(serial * 86_400_000.0)
+        val dt = epoch.plusNanos(millis * 1_000_000)
+        return if (dt.toLocalTime() == java.time.LocalTime.MIDNIGHT) dt.toLocalDate().toString()
+        else "${dt.toLocalDate()} ${dt.toLocalTime().withNano(0)}"
     }
 }
 

@@ -117,6 +117,15 @@ interface ImportRepository {
     suspend fun update(history: ImportHistory)
 }
 
+/**
+ * Statement layouts the user confirmed, keyed by a hash of the column names. Holds column
+ * positions only, never statement content, so it lives with the settings, not the database.
+ */
+interface ImportLayoutRepository {
+    suspend fun layout(signature: String): String?
+    suspend fun saveLayout(signature: String, encoded: String)
+}
+
 data class UserPreferences(
     val currencyCode: String = "INR",
     val appLockEnabled: Boolean = false,

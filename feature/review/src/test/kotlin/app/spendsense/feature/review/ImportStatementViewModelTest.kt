@@ -6,6 +6,9 @@ import app.spendsense.core.domain.usecase.ImportDetectionsUseCase
 import app.spendsense.core.domain.usecase.ProcessDetectionUseCase
 import app.spendsense.core.testing.FakeAccountRepository
 import app.spendsense.core.testing.FakeCategoryRepository
+import app.spendsense.core.parser.statement.ColumnRole
+import app.spendsense.core.domain.model.Direction
+import app.spendsense.core.testing.FakeImportLayoutRepository
 import app.spendsense.core.testing.FakeImportRepository
 import app.spendsense.core.testing.FakeMerchantRepository
 import app.spendsense.core.testing.FakeReviewRepository
@@ -41,7 +44,9 @@ class ImportStatementViewModelTest {
         transactions, accounts, FakeCategoryRepository(), FakeMerchantRepository(), FakeReviewRepository(transactions), clock, ist,
     )
 
-    private fun viewModel() = ImportStatementViewModel(accounts, imports, ImportDetectionsUseCase(process, imports, clock), ist, mainRule.dispatcher)
+    private val layouts = FakeImportLayoutRepository()
+
+    private fun viewModel() = ImportStatementViewModel(accounts, imports, layouts, ImportDetectionsUseCase(process, imports, clock), ist, mainRule.dispatcher)
 
     private val csv = """
         Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance
@@ -92,5 +97,67 @@ class ImportStatementViewModelTest {
         ready(vm)
         vm.onFileChosen("x.csv") { error("permission revoked") }
         assertIs<ImportStage.Failed>(vm.uiState.value.stage)
+    }
+
+    private val unsignedNoBalance = """
+        Date,Narration,Amount,Flag
+        01/11/2026,Coffee,180.00,X
+        02/11/2026,Cashback,20.00,Y
+        03/11/2026,Lunch,240.00,X
+    """.trimIndent()
+
+    @Test
+    fun previewSaysWhenTheBalanceConfirmsTheColumns() = runTest(UnconfinedTestDispatcher()) {
+        val vm = viewModel()
+        ready(vm)
+        vm.onFileChosen("hdfc.csv") { csv.toByteArray() }
+        val preview = assertIs<ImportStage.Preview>(vm.uiState.value.stage).preview
+        assertTrue(preview.report.balanceVerified)
+        assertTrue(preview.columns.contains("Balance" to "Closing Balance"))
+    }
+
+    @Test
+    fun theUserCanSwapMoneyInAndOut() = runTest(UnconfinedTestDispatcher()) {
+        val vm = viewModel()
+        ready(vm)
+        vm.onFileChosen("hdfc.csv") { csv.toByteArray() }
+        vm.swapMoneyColumns()
+        val preview = assertIs<ImportStage.Preview>(vm.uiState.value.stage).preview
+        assertEquals(19_900L, preview.totalOutMinor)
+        assertEquals(80_000L, preview.totalInMinor)
+    }
+
+    @Test
+    fun unclearColumnsAskTheUserAndTheAnswerIsRememberedAfterImport() = runTest(UnconfinedTestDispatcher()) {
+        val vm = viewModel()
+        ready(vm)
+        vm.onFileChosen("bank.csv") { unsignedNoBalance.toByteArray() }
+        val choose = assertIs<ImportStage.ChooseColumns>(vm.uiState.value.stage)
+        assertEquals(listOf("Date", "Narration", "Amount", "Flag"), choose.layout.columns.map { it.label })
+
+        vm.chooseColumn(ColumnRole.DATE, 0)
+        vm.chooseColumn(ColumnRole.DESCRIPTION, 1)
+        vm.chooseColumn(ColumnRole.AMOUNT, 2)
+        // Still no way to tell in from out: the screen says what's missing instead of guessing.
+        val still = assertIs<ImportStage.ChooseColumns>(vm.uiState.value.stage)
+        assertTrue(still.layout.warnings.single().contains("Debit / credit"))
+
+        // Flag X/Y isn't a Dr/Cr word, so the user marks it all as money out via the Money out column instead.
+        vm.chooseColumn(ColumnRole.MONEY_OUT, 2)
+        val preview = assertIs<ImportStage.Preview>(vm.uiState.value.stage).preview
+        assertEquals(3, preview.rowCount)
+        assertTrue(preview.sample.all { it.direction == Direction.DEBIT })
+
+        vm.import()
+        assertIs<ImportStage.Finished>(vm.uiState.value.stage)
+        assertEquals(1, layouts.layouts.size, "The confirmed layout is remembered")
+
+        // Next month's file from the same bank goes straight to the preview.
+        val next = viewModel()
+        ready(next)
+        next.onFileChosen("bank-dec.csv") { unsignedNoBalance.replace("11/2026", "12/2026").toByteArray() }
+        val again = assertIs<ImportStage.Preview>(next.uiState.value.stage).preview
+        assertTrue(again.report.remembered)
+        assertEquals(3, again.rowCount)
     }
 }

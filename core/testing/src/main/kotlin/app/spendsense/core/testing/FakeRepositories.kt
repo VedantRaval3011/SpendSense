@@ -219,3 +219,9 @@ class FakeImportRepository : ImportRepository {
         items.value = items.value + (history.id to history)
     }
 }
+
+class FakeImportLayoutRepository : app.spendsense.core.domain.repository.ImportLayoutRepository {
+    val layouts = mutableMapOf<String, String>()
+    override suspend fun layout(signature: String) = layouts[signature]
+    override suspend fun saveLayout(signature: String, encoded: String) { layouts[signature] = encoded }
+}

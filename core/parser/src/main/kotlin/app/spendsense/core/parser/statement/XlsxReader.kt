@@ -19,13 +19,14 @@ internal object XlsxReader {
     fun read(bytes: ByteArray): List<Table> {
         val parts = unzip(bytes)
         val shared = parts["xl/sharedStrings.xml"]?.let(::sharedStrings).orEmpty()
+        val dateStyles = parts["xl/styles.xml"]?.let { runCatching { dateStyles(it) }.getOrNull() }.orEmpty()
         val sheetNames = parts.keys.filter { it.startsWith("xl/worksheets/sheet") && it.endsWith(".xml") }
             .sortedBy { it.removePrefix("xl/worksheets/sheet").removeSuffix(".xml").toIntOrNull() ?: Int.MAX_VALUE }
-        return sheetNames.map { sheet(parts.getValue(it), shared) }
+        return sheetNames.map { sheet(parts.getValue(it), shared, dateStyles) }
     }
 
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {
-        val wanted = { name: String -> name == "xl/sharedStrings.xml" || (name.startsWith("xl/worksheets/") && name.endsWith(".xml")) }
+        val wanted = { name: String -> name == "xl/sharedStrings.xml" || name == "xl/styles.xml" || (name.startsWith("xl/worksheets/") && name.endsWith(".xml")) }
         val out = mutableMapOf<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             var count = 0
@@ -64,7 +65,18 @@ internal object XlsxReader {
     private fun sharedStrings(xml: ByteArray): List<String> =
         parse(xml).children("si").map { si -> si.descendants("t").joinToString("") { it.textContent } }
 
-    private fun sheet(xml: ByteArray, shared: List<String>): Table {
+    /** Indexes of cell styles (cellXfs) whose number format is a date. */
+    private fun dateStyles(xml: ByteArray): Set<Int> {
+        val root = parse(xml)
+        val custom = root.descendants("numFmt").associate { it.getAttribute("numFmtId").toIntOrNull() to it.getAttribute("formatCode") }
+        val xfs = root.children("cellXfs").firstOrNull()?.children("xf").orEmpty()
+        return xfs.withIndex().filter { (_, xf) ->
+            val id = xf.getAttribute("numFmtId").toIntOrNull() ?: 0
+            ExcelDates.isDateFormat(id, custom[id])
+        }.map { it.index }.toSet()
+    }
+
+    private fun sheet(xml: ByteArray, shared: List<String>, dateStyles: Set<Int>): Table {
         val root = parse(xml)
         val rows = sortedMapOf<Int, MutableMap<Int, String>>()
         var nextRow = 0
@@ -76,13 +88,16 @@ internal object XlsxReader {
             rowEl.children("c").forEach { c ->
                 val col = column(c.getAttribute("r")) ?: nextCol
                 nextCol = col + 1
+                if (col >= Limits.MAX_COLUMNS || rowIndex >= Limits.MAX_ROWS) return@forEach
                 val raw = c.children("v").firstOrNull()?.textContent
                 val text = when (c.getAttribute("t")) {
                     "s" -> raw?.trim()?.toIntOrNull()?.let { shared.getOrNull(it) }
                     "inlineStr" -> c.descendants("t").joinToString("") { it.textContent }
                     "str", "e" -> raw
                     "b" -> if (raw == "1") "TRUE" else "FALSE"
-                    else -> raw?.trim()?.toDoubleOrNull()?.let(::excelNumber) ?: raw
+                    else -> raw?.trim()?.toDoubleOrNull()?.let { n ->
+                        if (c.getAttribute("s").toIntOrNull() in dateStyles) ExcelDates.text(n) else excelNumber(n)
+                    } ?: raw
                 }
                 if (!text.isNullOrBlank()) cells[col] = text.trim()
             }
@@ -98,6 +113,7 @@ internal object XlsxReader {
     private fun column(ref: String): Int? {
         val letters = ref.takeWhile(Char::isLetter).uppercase()
         if (letters.isEmpty()) return null
+        if (letters.length > 3) return Int.MAX_VALUE
         return letters.fold(0) { acc, ch -> acc * 26 + (ch - 'A' + 1) } - 1
     }
 

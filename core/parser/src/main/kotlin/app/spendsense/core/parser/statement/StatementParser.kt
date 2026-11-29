@@ -8,56 +8,12 @@ import app.spendsense.core.domain.model.SourceType
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeFormatterBuilder
-import java.util.Locale
-
-/** Which column holds what. Indexes into the row; null when the statement has no such column. */
-data class ColumnMapping(
-    val date: Int,
-    val description: Int?,
-    val debit: Int? = null,
-    val credit: Int? = null,
-    /** A single signed amount column, or one paired with [drCr]. */
-    val amount: Int? = null,
-    val drCr: Int? = null,
-    val reference: Int? = null,
-) {
-    init {
-        require((debit != null || credit != null) || amount != null) { "A statement needs debit/credit or amount columns" }
-    }
-}
-
-/** One statement line, before it becomes a detection. */
-data class StatementRow(
-    val lineNumber: Int,
-    val date: LocalDate,
-    val description: String,
-    val amountMinor: Long,
-    val direction: Direction,
-    val reference: String?,
-)
-
-sealed interface StatementReadResult {
-    data class Read(
-        val mapping: ColumnMapping,
-        val headers: List<String>,
-        val rows: List<StatementRow>,
-        /** Lines after the header that were not transactions (totals, notes, broken lines). */
-        val skippedLines: Int,
-    ) : StatementReadResult
-
-    /** No header row with a date and amounts was found. */
-    data object NotAStatement : StatementReadResult
-
-    /** The file is damaged or not really the spreadsheet it claims to be. */
-    data object Unreadable : StatementReadResult
-}
 
 /**
- * Reads bank statement CSV exports (HDFC, ICICI, SBI, Axis, Kotak and similar layouts) by finding
- * the header row and recognising its column names, then turns each line into a [Detection] for
- * the same pipeline SMS uses. The user picks which account the statement belongs to.
+ * Reads bank statements in whatever layout the bank chose. The layout is inferred from the cells
+ * ([ColumnInference]) and checked against the running balance; a layout the user corrected or
+ * confirmed before is reused for files with the same columns. Each line becomes a [Detection]
+ * for the same pipeline SMS uses, for the account the user picked.
  */
 class StatementParser(private val zone: ZoneId = ZoneId.systemDefault()) {
 
@@ -65,25 +21,84 @@ class StatementParser(private val zone: ZoneId = ZoneId.systemDefault()) {
 
     /**
      * Reads a statement file in any supported format (CSV, .xls, .xlsx, HTML saved as .xls).
-     * The first sheet that has a statement header is used.
+     * The first sheet that reads as a statement is used. [remembered] looks up a layout the user
+     * confirmed before, by [layoutSignature].
      */
-    fun readFile(bytes: ByteArray): StatementReadResult {
+    fun readFile(bytes: ByteArray, remembered: (signature: String) -> ColumnMapping? = { null }): StatementReadResult {
         val tables = runCatching { SpreadsheetReader.read(bytes) }.getOrElse { return StatementReadResult.Unreadable }
-        return tables.asSequence().map { read(it) }.firstOrNull { it is StatementReadResult.Read } ?: StatementReadResult.NotAStatement
+        // Last line of defence: whatever a damaged file does to the reader, the app gets an answer.
+        return runCatching {
+            val results = tables.asSequence().map { read(it, remembered = remembered) }
+            results.firstOrNull { it is StatementReadResult.Read }
+                ?: results.firstOrNull { it is StatementReadResult.NeedsMapping }
+                ?: StatementReadResult.NotAStatement
+        }.getOrElse { StatementReadResult.Unreadable }
     }
 
-    fun read(table: Table): StatementReadResult {
-        val headerIndex = table.take(HEADER_SEARCH_ROWS).indexOfFirst { detectColumns(it) != null }
-        if (headerIndex < 0) return StatementReadResult.NotAStatement
-        val headers = table[headerIndex]
-        val mapping = detectColumns(headers)!!
-        val rows = mutableListOf<StatementRow>()
-        var skipped = 0
-        table.drop(headerIndex + 1).forEachIndexed { offset, cells ->
-            val row = parseRow(cells, mapping, headerIndex + offset + 2)
-            if (row == null) skipped++ else rows.add(row)
+    /** Reads [table] with an explicit [mapping] (the user's correction), or works the layout out. */
+    fun read(table: Table, mapping: ColumnMapping? = null, remembered: (signature: String) -> ColumnMapping? = { null }): StatementReadResult {
+        val inferred = ColumnInference.infer(table)
+        val headerRow = inferred?.headerRow ?: mapping?.let { guessHeaderRow(table, it) }
+        val headers = inferred?.headers ?: headerRow?.let { r -> table[r] }.orEmpty()
+        if (inferred == null && mapping == null) return StatementReadResult.NotAStatement
+        val signature = layoutSignature(headers)
+        val saved = if (mapping == null && signature.isNotEmpty()) remembered(signature) else null
+        val useSaved = saved != null && saved.fits(table)
+        val chosen = mapping ?: saved?.takeIf { useSaved } ?: inferred?.mapping
+            ?: return StatementReadResult.NeedsMapping(headers, columns(table, headers, headerRow), table, signature, inferred?.report?.warnings.orEmpty())
+        val (rows, skipped, unresolved) = extract(table, chosen, headerRow)
+        if (rows.isEmpty()) return if (mapping != null) StatementReadResult.NeedsMapping(headers, columns(table, headers, headerRow), table, signature, listOf("No transactions were found with these columns.")) else StatementReadResult.NotAStatement
+        val warnings = buildList {
+            if (mapping == null && !useSaved) addAll(inferred?.report?.warnings.orEmpty())
+            if (unresolved > 0) add("$unresolved line(s) had no balance to tell money in from money out and were left out.")
         }
-        return StatementReadResult.Read(mapping, headers, rows, skipped)
+        val check = if (chosen.balance != null) balanceCheck(rows, table, chosen) else null
+        return StatementReadResult.Read(
+            mapping = chosen,
+            headers = headers,
+            rows = rows,
+            skippedLines = skipped + unresolved,
+            columns = columns(table, headers, headerRow),
+            report = InferenceReport(
+                balanceMatches = check?.first ?: 0,
+                balanceChecked = check?.second ?: 0,
+                warnings = warnings,
+                remembered = useSaved && mapping == null,
+            ),
+            layoutSignature = signature,
+            table = table,
+        )
+    }
+
+    /**
+     * Builds a mapping from the columns the user picked in the preview. Works out the rest itself:
+     * date order, whether amounts carry a sign, and (for unsigned amounts with a balance) whether
+     * the lines run oldest or newest first. Null when the choices can't tell money in from out.
+     */
+    fun mappingFromChoices(table: Table, choices: Map<ColumnRole, Int>): ColumnMapping? {
+        val date = choices[ColumnRole.DATE] ?: return null
+        val body = table.filter { Cells.isDate(it.getOrElse(date) { "" }) }
+        val order = Cells.dateOrder(body.map { it.getOrElse(date) { "" } })
+        val out = choices[ColumnRole.MONEY_OUT]
+        val inn = choices[ColumnRole.MONEY_IN]
+        val base = ColumnMapping(
+            date = date,
+            description = choices[ColumnRole.DESCRIPTION],
+            debit = out, credit = inn,
+            amount = if (out == null && inn == null) choices[ColumnRole.AMOUNT] else null,
+            drCr = if (out == null && inn == null) choices[ColumnRole.DEBIT_CREDIT] else null,
+            reference = choices[ColumnRole.REFERENCE],
+            balance = choices[ColumnRole.BALANCE],
+            dateOrder = order,
+        ).takeIf { out != null || inn != null || choices[ColumnRole.AMOUNT] != null } ?: return null
+        val amount = base.amount ?: return base
+        if (base.drCr != null) return base
+        val signed = body.mapNotNull { Cells.amount(it.getOrElse(amount) { "" }) }.any { it.negative || it.marker != null }
+        if (signed) return base
+        val balance = base.balance ?: return null
+        val candidates = listOf(false, true).map { newest -> base.copy(directionFromBalance = true, newestFirst = newest) }
+        return candidates.maxBy { m -> (read(table, mapping = m) as? StatementReadResult.Read)?.rows?.size ?: -1 }
+            .takeIf { m -> balance >= 0 && read(table, mapping = m) is StatementReadResult.Read }
     }
 
     /** Turns statement rows into detections for one of the user's accounts. */
@@ -120,26 +135,76 @@ class StatementParser(private val zone: ZoneId = ZoneId.systemDefault()) {
         }
     }
 
-    private fun parseRow(cells: List<String>, m: ColumnMapping, lineNumber: Int): StatementRow? {
+    private data class Raw(val line: Int, val date: LocalDate, var description: String, val amount: Long, val direction: Direction?, val reference: String?, val balance: Long?)
+
+    /** Lines → rows: continuation lines join the narration above; footer and note lines are skipped. */
+    private fun extract(table: Table, m: ColumnMapping, headerRow: Int?): Triple<List<StatementRow>, Int, Int> {
+        val raws = mutableListOf<Raw>()
+        var skipped = 0
+        val pending = mutableListOf<String>()
+        for (index in (headerRow ?: -1) + 1 until table.size) {
+            val cells = table[index]
+            if (cells.joinToString("").none(Char::isLetterOrDigit)) continue
+            val date = Cells.date(cells.getOrElse(m.date) { "" }, m.dateOrder)
+            val raw = date?.let { parseLine(cells, m, index + 1, it) }
+            when {
+                raw != null -> {
+                    // Wrapped narration lines sit between the line they belong to and the next one.
+                    if (pending.isNotEmpty()) raws.last().description += " " + pending.joinToString(" ")
+                    pending.clear()
+                    raws += raw
+                }
+                date == null && raws.isNotEmpty() && isContinuation(cells, m) -> pending += cells[m.description!!].trim()
+                else -> {
+                    skipped += 1 + pending.size
+                    pending.clear()
+                }
+            }
+        }
+        // Text after the last transaction is a note, not part of it.
+        skipped += pending.size
+        var unresolved = 0
+        val rows = raws.mapIndexedNotNull { i, r ->
+            val direction = r.direction ?: directionFromBalance(raws, i, m.newestFirst)
+            if (direction == null) { unresolved++; null }
+            else StatementRow(r.line, r.date, r.description.replace(Regex("""\s+"""), " ").trim(), r.amount, direction, r.reference)
+        }
+        return Triple(rows, skipped, unresolved)
+    }
+
+    private fun isContinuation(cells: List<String>, m: ColumnMapping): Boolean {
+        val desc = m.description ?: return false
+        val text = cells.getOrElse(desc) { "" }.trim()
+        if (text.isEmpty() || !text.any(Char::isLetterOrDigit)) return false
+        if (Regex("""(?i)\b(total|summary|opening|closing|balance|generated|page \d|end of|statement|legend|abbreviation|disclaimer|computer)""").containsMatchIn(text)) return false
+        return cells.withIndex().all { (i, v) -> i == desc || v.isBlank() }
+    }
+
+    private fun parseLine(cells: List<String>, m: ColumnMapping, line: Int, date: LocalDate): Raw? {
         fun cell(i: Int?) = i?.let { cells.getOrNull(it) }.orEmpty().trim()
-        val date = parseDate(cell(m.date)) ?: return null
         val description = cell(m.description).replace(Regex("""\s+"""), " ")
+        val balance = m.balance?.let { Cells.amount(cell(it)) }?.let { if (it.negative || it.marker == Cells.Marker.DR) -it.minor else it.minor }
+        val reference = cell(m.reference).ifBlank { null }?.takeUnless { it.all { c -> c == '0' || c == '-' } }
         val (amount, direction) = when {
             m.amount != null -> {
-                val signed = parseAmount(cell(m.amount)) ?: return null
-                val marker = (cell(m.drCr) + " " + cell(m.amount)).lowercase()
+                val a = Cells.amount(cell(m.amount)) ?: return null
                 val dir = when {
-                    Regex("""\b(dr|debit|d|withdrawal)\b""").containsMatchIn(marker) -> Direction.DEBIT
-                    Regex("""\b(cr|credit|c|deposit)\b""").containsMatchIn(marker) -> Direction.CREDIT
-                    signed.negative -> Direction.DEBIT
-                    m.drCr != null -> return null
+                    m.drCr != null -> when (Cells.debitCreditMarker(cell(m.drCr))) {
+                        Cells.Marker.DR -> Direction.DEBIT
+                        Cells.Marker.CR -> Direction.CREDIT
+                        null -> return null
+                    }
+                    a.marker == Cells.Marker.DR -> Direction.DEBIT
+                    a.marker == Cells.Marker.CR -> Direction.CREDIT
+                    m.directionFromBalance -> null
+                    a.negative -> Direction.DEBIT
                     else -> Direction.CREDIT
                 }
-                signed.minor to dir
+                a.minor to dir
             }
             else -> {
-                val debit = parseAmount(cell(m.debit))?.minor ?: 0L
-                val credit = parseAmount(cell(m.credit))?.minor ?: 0L
+                val debit = Cells.amount(cell(m.debit))?.minor ?: 0L
+                val credit = Cells.amount(cell(m.credit))?.minor ?: 0L
                 when {
                     debit > 0 && credit == 0L -> debit to Direction.DEBIT
                     credit > 0 && debit == 0L -> credit to Direction.CREDIT
@@ -148,18 +213,62 @@ class StatementParser(private val zone: ZoneId = ZoneId.systemDefault()) {
             }
         }
         if (amount <= 0) return null
-        return StatementRow(lineNumber, date, description, amount, direction, cell(m.reference).ifBlank { null }?.takeUnless { it.all { c -> c == '0' || c == '-' } })
+        return Raw(line, date, description, amount, direction, reference, balance)
     }
 
-    private data class Signed(val minor: Long, val negative: Boolean)
+    /**
+     * Direction of line [i] from how the balance moved since the line before it. The first line
+     * has no balance before it, so it stays unresolved and is reported.
+     */
+    private fun directionFromBalance(raws: List<Raw>, i: Int, newestFirst: Boolean): Direction? {
+        val now = raws[i].balance ?: return null
+        val before = raws.getOrNull(if (newestFirst) i + 1 else i - 1)?.balance ?: return null
+        if (kotlin.math.abs(now - before) != raws[i].amount) return null
+        return if (now > before) Direction.CREDIT else Direction.DEBIT
+    }
 
-    private fun parseAmount(text: String): Signed? {
-        val t = text.replace("₹", "").replace(Regex("""(?i)\b(inr|rs\.?)"""), "").trim()
-        if (t.isEmpty()) return null
-        val negative = t.startsWith("-") || (t.startsWith("(") && t.endsWith(")"))
-        val number = Regex("""\d[\d,]*(?:\.\d{1,2})?""").find(t)?.value ?: return null
-        val minor = Money.parseMajor(number)?.minorUnits ?: return null
-        return Signed(minor, negative)
+    /** How many lines the balance column confirms with this mapping. */
+    private fun balanceCheck(rows: List<StatementRow>, table: Table, m: ColumnMapping): Pair<Int, Int> {
+        val balances = rows.map { r -> Cells.amount(table[r.lineNumber - 1].getOrElse(m.balance!!) { "" })?.let { if (it.negative || it.marker == Cells.Marker.DR) -it.minor else it.minor } }
+        fun count(newestFirst: Boolean): Pair<Int, Int> {
+            var ok = 0
+            var checked = 0
+            for (i in rows.indices) {
+                val prev = if (newestFirst) i + 1 else i - 1
+                val b = balances[i] ?: continue
+                val p = balances.getOrNull(prev) ?: continue
+                checked++
+                val signed = if (rows[i].direction == Direction.CREDIT) rows[i].amountMinor else -rows[i].amountMinor
+                if (b - p == signed) ok++
+            }
+            return ok to checked
+        }
+        return listOf(count(false), count(true)).maxBy { it.first }
+    }
+
+    private fun columns(table: Table, headers: List<String>, headerRow: Int?): List<ColumnInfo> {
+        val width = maxOf(headers.size, table.maxOfOrNull { it.size } ?: 0)
+        val body = table.drop((headerRow ?: -1) + 1)
+        return List(width) { c ->
+            ColumnInfo(c, headers.getOrElse(c) { "" }, body.map { it.getOrElse(c) { "" }.trim() }.filter { it.isNotEmpty() }.take(3))
+        }
+    }
+
+    /** With a user's mapping and no inferred layout: the line above the first dated line, if it is text. */
+    private fun guessHeaderRow(table: Table, m: ColumnMapping): Int? {
+        val first = table.indexOfFirst { Cells.date(it.getOrElse(m.date) { "" }, m.dateOrder) != null }
+        if (first <= 0) return null
+        return (first - 1 downTo 0).firstOrNull { i -> table[i].count { it.isNotBlank() } >= 2 }
+            ?.takeIf { i -> table[i].none { Cells.amount(it) != null } }
+    }
+
+    /** Whether a remembered mapping still makes sense for this file. */
+    private fun ColumnMapping.fits(table: Table): Boolean {
+        val width = table.maxOf { it.size }
+        val all = listOfNotNull(date, description, debit, credit, amount, drCr, reference, balance)
+        if (all.any { it >= width }) return false
+        val dated = table.count { Cells.date(it.getOrElse(date) { "" }, dateOrder) != null }
+        return dated >= 1
     }
 
     private fun normalise(text: String) = text.lowercase().replace(Regex("""\s+"""), " ").trim()
@@ -169,69 +278,18 @@ class StatementParser(private val zone: ZoneId = ZoneId.systemDefault()) {
     private fun sha256(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 
     companion object {
-        const val VERSION = 1
-        private const val HEADER_SEARCH_ROWS = 40
+        const val VERSION = 2
         private const val MAX_LABEL = 60
         private const val MAX_EXCERPT = 160
 
-        private val dateNames = listOf("txn date", "transaction date", "tran date", "trans date", "date", "posting date", "value date", "value dt")
-        private val descriptionNames = listOf("narration", "description", "particulars", "transaction remarks", "remarks", "details", "transaction details")
-        private val debitNames = listOf("withdrawal amt", "withdrawal amount", "withdrawals", "withdrawal", "debit amount", "debit", "dr amount", "dr")
-        private val creditNames = listOf("deposit amt", "deposit amount", "deposits", "deposit", "credit amount", "credit", "cr amount", "cr")
-        private val amountNames = listOf("transaction amount", "amount", "amt")
-        private val drCrNames = listOf("dr/cr", "cr/dr", "dr / cr", "debit/credit", "type", "transaction type", "txn type")
-        private val referenceNames = listOf("chq./ref.no.", "chq/ref no", "ref no./cheque no.", "ref no", "reference no", "reference", "cheque number", "cheque no", "chq no", "chq. no.", "chqno", "chq / ref no", "utr", "ref no./cheque no")
-
-        /** Finds the columns by name; null if this row is not a statement header. */
-        fun detectColumns(headers: List<String>): ColumnMapping? {
-            val names = headers.map { h -> h.lowercase().replace(Regex("""\(.*?\)"""), "").replace(Regex("""\s+"""), " ").trim().trimEnd('.') }
-            fun find(rawCandidates: List<String>, exclude: Set<Int> = emptySet()): Int? {
-                val candidates = rawCandidates.map { it.trimEnd('.') }
-                for (c in candidates) {
-                    val exact = names.indices.firstOrNull { it !in exclude && names[it] == c }
-                    if (exact != null) return exact
-                }
-                for (c in candidates.filter { it.length > 3 }) {
-                    val partial = names.indices.firstOrNull { it !in exclude && names[it].contains(c) && !names[it].contains("balance") && ('/' in c || '/' !in names[it]) }
-                    if (partial != null) return partial
-                }
-                return null
-            }
-            // "Transaction date" beats "Value date" when both exist.
-            val date = find(dateNames) ?: return null
-            val used = mutableSetOf(date)
-            val debit = find(debitNames, used)?.also { used += it }
-            val credit = find(creditNames, used)?.also { used += it }
-            val description = find(descriptionNames, used)?.also { used += it }
-            val reference = find(referenceNames, used)?.also { used += it }
-            if (debit != null && credit != null) return ColumnMapping(date, description, debit = debit, credit = credit, reference = reference)
-            val amount = find(amountNames, used)?.also { used += it } ?: return null
-            val drCr = find(drCrNames, used)
-            return ColumnMapping(date, description, amount = amount, drCr = drCr, reference = reference)
+        /** Same column names in the same order = same bank layout. Empty when the file has no header. */
+        fun layoutSignature(headers: List<String>): String {
+            val names = headers.map(Cells::header)
+            if (names.count { it.isNotEmpty() } < 2) return ""
+            return MessageDigest.getInstance("SHA-256").digest(names.joinToString("|").toByteArray())
+                .take(12).joinToString("") { "%02x".format(it) }
         }
 
-        private val dateFormats: List<DateTimeFormatter> = listOf(
-            "d/M/uuuu", "d/M/uu", "d-M-uuuu", "d-M-uu", "d.M.uuuu", "d.M.uu", "uuuu-M-d", "uuuu/M/d",
-            "d-MMM-uuuu", "d-MMM-uu", "d MMM uuuu", "d MMM uu", "d/MMM/uuuu", "d/MMM/uu", "d MMMM uuuu", "MMM d, uuuu",
-        ).map { DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it).toFormatter(Locale.ENGLISH) }
-
-        /** Excel stores dates as days since 30 Dec 1899; statements fall well inside this range. */
-        private val excelSerial = Regex("""^\d{5}(?:\.\d+)?$""")
-        private val excelEpoch: LocalDate = LocalDate.of(1899, 12, 30)
-
-        fun parseDate(text: String): LocalDate? {
-            if (excelSerial.matches(text.trim())) {
-                val days = text.trim().substringBefore('.').toLong()
-                return if (days in 20_000..80_000) excelEpoch.plusDays(days) else null
-            }
-            val t = text.trim().substringBefore(' ').takeIf { Regex("""\d""").containsMatchIn(it) && !it.contains(Regex("[A-Za-z]")) } ?: text.trim()
-            // Some exports add a time: "29/11/2026 14:05". Try the date part first, then the whole text.
-            for (candidate in listOf(t, text.trim())) {
-                for (format in dateFormats) {
-                    runCatching { return LocalDate.parse(candidate, format) }
-                }
-            }
-            return null
-        }
+        fun parseDate(text: String, order: DateOrder = DateOrder.DAY_FIRST): LocalDate? = Cells.date(text, order)
     }
 }

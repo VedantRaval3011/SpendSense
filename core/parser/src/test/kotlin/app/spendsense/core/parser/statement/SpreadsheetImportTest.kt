@@ -138,9 +138,16 @@ class SpreadsheetImportTest {
     }
 
     @Test
-    fun excelDateSerials() {
-        assertEquals(LocalDate.of(2026, 11, 1), StatementParser.parseDate("46327"))
-        assertEquals(LocalDate.of(2026, 11, 1), StatementParser.parseDate("46327.5"))
-        assertEquals(null, StatementParser.parseDate("12345"), "Too early to be a statement date")
+    fun excelDateFormatsDecideWhatIsADate() {
+        assertTrue(ExcelDates.isDateFormat(14, null))
+        assertTrue(ExcelDates.isDateFormat(170, "DD/MM/YY"))
+        assertTrue(ExcelDates.isDateFormat(171, "[\$-409]d-mmm-yyyy;@"))
+        assertTrue(!ExcelDates.isDateFormat(172, "#,##0.00"))
+        assertTrue(!ExcelDates.isDateFormat(173, "\"Day\" 0"), "Quoted text doesn't count")
+        assertEquals("2026-11-01", ExcelDates.text(46327.0))
+        assertEquals("2026-11-01 12:00", ExcelDates.text(46327.5))
+        // A plain number in the date range stays a number: 50,000.00 is an amount, not a date in 2036.
+        assertEquals(null, StatementParser.parseDate("50000.00"))
+        assertEquals(null, StatementParser.parseDate("46327"))
     }
 }

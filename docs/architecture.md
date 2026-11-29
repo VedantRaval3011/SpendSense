@@ -59,16 +59,39 @@ are reported as unreadable. All readers are pure Kotlin with no third-party libr
 written by openpyxl, xlwt and LibreOffice (`tools/gen_statement_fixtures.py`) and a fuzz test
 over corrupted copies keep them honest.
 
-`StatementParser` (`:core:parser`) then reads the table: it finds the header row in the first 40
-lines, recognises the date, narration, debit/credit (or amount with Dr/Cr or a sign) and reference
-columns by name, and skips totals and notes. Each line becomes a `Detection` with the account the
-user picked (`Detection.accountId`), `dateOnly = true`, and a fingerprint built from account,
-date, direction, amount, narration, reference and its occurrence number in the file, so a
-re-imported or overlapping statement is recognised line by line while two identical ₹20 lines
-on one day stay two transactions. The narration decides the kind (UPI to a known brand or a
-merchant ID → purchase; to a person → transfer at confidence 80, so review). Narrations are
-stored with long numbers masked; the file itself is never copied. `ImportDetectionsUseCase` runs
-the lines through the normal pipeline and records an `import_history` row with the counts.
+`StatementParser` (`:core:parser`) then works out the layout from the cells (`ColumnInference`),
+because every bank, and sometimes every download, differs:
+
+1. **Data lines** are lines with a date (day- or month-first, named months, ISO, Excel date cells)
+   and at least one amount. The header is the nearest text line above the first one, combined with
+   a group label above it if there is one ("Amount" over Debit | Credit). No header is fine.
+2. **Columns are profiled** over the data lines: dates, amounts, Dr/Cr words, long text,
+   reference-like codes. Serial numbers and long account/reference numbers are not money. Up to
+   six likeliest money columns are kept.
+3. **Every reading of the money columns is checked against the running balance**, oldest-first and
+   newest-first: money out + money in (either way round), a signed amount, an amount with a Dr/Cr
+   column or suffix, or an unsigned amount whose direction is how the balance moved. A reading the
+   balance confirms on nine lines in ten wins, whatever the columns are called.
+4. **Without a usable balance**, column names, then narration words ("salary", "refund", "POS"…)
+   decide, and the preview asks the user to check. If money in and out still can't be told apart,
+   nothing is guessed: the user picks the columns (`NeedsMapping`).
+5. **Lines**: wrapped narrations (text-only lines between two transactions) are joined to the line
+   above; totals and notes are skipped; a line whose direction depends on a balance that isn't
+   there (the first line of an unsigned file) is left out and reported.
+
+The preview shows how sure the reading is ("the balance adds up on 41 of 41 lines"), and every
+column can be changed there, including swapping money in and out. The layout used for an import
+is remembered (`ImportLayoutRepository`, a DataStore file holding column positions keyed by a
+hash of the header names, no statement content) and reused for the next file with the same columns.
+
+Each line becomes a `Detection` with the account the user picked (`Detection.accountId`),
+`dateOnly = true`, and a fingerprint built from account, date, direction, amount, narration,
+reference and its occurrence number in the file, so a re-imported or overlapping statement is
+recognised line by line while two identical ₹20 lines on one day stay two transactions. The
+narration decides the kind (UPI to a known brand or a merchant ID → purchase; to a person →
+transfer at confidence 80, so review). Narrations are stored with long numbers masked; the file
+itself is never copied. `ImportDetectionsUseCase` runs the lines through the normal pipeline and
+records an `import_history` row with the counts.
 
 ## Data model (schema v1)
 

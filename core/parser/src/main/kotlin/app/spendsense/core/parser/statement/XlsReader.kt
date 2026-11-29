@@ -116,6 +116,22 @@ internal class Biff8(private val stream: ByteArray) {
         }
     }
 
+    /** Which XF (cell format) indexes show their number as a date. */
+    private val dateXfs: Set<Int> by lazy {
+        val codes = mutableMapOf<Int, String>()
+        val xfFormats = mutableListOf<Int>()
+        for (r in records) {
+            if (r.type == EOF) break // globals end at the first EOF
+            when (r.type) {
+                FORMAT -> if (r.length >= 5) codes[u16(r.start)] = shortString(r.start + 2, r.start + r.length)
+                XF -> if (r.length >= 4) xfFormats += u16(r.start + 2)
+            }
+        }
+        xfFormats.withIndex().filter { (_, id) -> ExcelDates.isDateFormat(id, codes[id]) }.map { it.index }.toSet()
+    }
+
+    private fun number(value: Double, xf: Int): String = if (xf in dateXfs) ExcelDates.text(value) else excelNumber(value)
+
     fun sheets(): List<Table> {
         // FILEPASS: the workbook is encrypted (password-protected download). Nothing is readable.
         require(records.none { it.type == FILEPASS }) { "This workbook is password-protected" }
@@ -129,6 +145,8 @@ internal class Biff8(private val stream: ByteArray) {
     private fun sheet(bofIndex: Int, sst: List<String>): Table {
         val cells = sortedMapOf<Int, MutableMap<Int, String>>()
         fun put(row: Int, col: Int, text: String) {
+            // BIFF8 has 256 columns; anything beyond is damage. The row cap bounds memory.
+            if (col >= Limits.MAX_COLUMNS || row >= Limits.MAX_ROWS) return
             if (text.isNotBlank()) cells.getOrPut(row) { mutableMapOf() }[col] = text.trim()
         }
         var pendingFormula: Pair<Int, Int>? = null
@@ -138,13 +156,13 @@ internal class Biff8(private val stream: ByteArray) {
             when (r.type) {
                 EOF -> break
                 LABELSST -> if (r.length >= 10) put(u16(p), u16(p + 2), sst.getOrElse(i32(p + 6)) { "" })
-                NUMBER -> if (r.length >= 14) put(u16(p), u16(p + 2), excelNumber(f64(p + 6)))
-                RK -> if (r.length >= 10) put(u16(p), u16(p + 2), excelNumber(rk(i32(p + 6))))
+                NUMBER -> if (r.length >= 14) put(u16(p), u16(p + 2), number(f64(p + 6), u16(p + 4)))
+                RK -> if (r.length >= 10) put(u16(p), u16(p + 2), number(rk(i32(p + 6)), u16(p + 4)))
                 MULRK -> if (r.length >= 6) {
                     val row = u16(p)
                     val first = u16(p + 2)
                     val count = (r.length - 6) / 6
-                    for (k in 0 until count) put(row, first + k, excelNumber(rk(i32(p + 4 + k * 6 + 2))))
+                    for (k in 0 until count) put(row, first + k, number(rk(i32(p + 4 + k * 6 + 2)), u16(p + 4 + k * 6)))
                 }
                 LABEL -> if (r.length >= 9) put(u16(p), u16(p + 2), shortString(p + 6, r.start + r.length))
                 FORMULA -> if (r.length >= 20) {
@@ -152,7 +170,7 @@ internal class Biff8(private val stream: ByteArray) {
                     val col = u16(p + 2)
                     val special = u16(p + 12) == 0xFFFF
                     when {
-                        !special -> put(row, col, excelNumber(f64(p + 6)))
+                        !special -> put(row, col, number(f64(p + 6), u16(p + 4)))
                         stream[p + 6].toInt() == 0 -> pendingFormula = row to col // text result follows in STRING
                         stream[p + 6].toInt() == 1 -> put(row, col, if (stream[p + 8].toInt() != 0) "TRUE" else "FALSE")
                     }
@@ -267,6 +285,8 @@ internal class Biff8(private val stream: ByteArray) {
     private companion object {
         const val EOF = 0x000A
         const val FILEPASS = 0x002F
+        const val FORMAT = 0x041E
+        const val XF = 0x00E0
         const val BOUNDSHEET = 0x0085
         const val SST = 0x00FC
         const val CONTINUE = 0x003C
