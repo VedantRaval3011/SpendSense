@@ -75,6 +75,13 @@ jobs:
           path: core/database/schemas
           if-no-files-found: warn
 
+      # Schema JSON is also attached to the release so it can be committed for migration tests.
+      - name: Collect Room schemas
+        run: |
+          mkdir -p release-extra
+          for f in core/database/schemas/*/*.json; do cp "$f" "release-extra/room-schema-$(basename "$f")"; done
+          ls release-extra
+
       - name: Upload test and lint reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -96,7 +103,9 @@ jobs:
           name: "Test build ${{ github.run_number }} (v${{ steps.apk.outputs.version }})"
           prerelease: true
           target_commitish: ${{ github.sha }}
-          files: ${{ steps.apk.outputs.name }}
+          files: |
+            ${{ steps.apk.outputs.name }}
+            release-extra/*.json
           body: |
             Debug test build from commit ${{ github.sha }}.
             Install on your phone: open this page in the phone's browser, download the APK and allow installs from the browser.

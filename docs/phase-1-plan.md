@@ -22,13 +22,20 @@ subcategories, edit and delete, summaries, balances, category analytics, offline
 
 ## Phase 2: automation
 
-`:core:parser`, `:capture` (bank SMS in a sideload `full` flavor first, payment-app
-notifications from an allowlist, permission disclosure screens), merchant normalisation,
-the categorisation engine (spec priority order), the deduplication engine, refund and transfer
-detection, the review queue screen, and **CSV statement import** in `:import`.
+Started 29 Nov 2026 at the product owner's request, before steps 1.7 and 1.8. **Both remain
+required before any release** (app lock, CSV export, delete-all-data, and real-device testing).
+
+| Step | Scope | Tests |
+| --- | --- | --- |
+| 2.1 | Shared processing pipeline in `:core:domain`: merchant normalisation, categorisation engine in the spec's priority order, learning from repeated user choices, duplicate detection, own-account transfer and card-bill pairing, refund linking, review policy; repositories for merchants, rules and reviews; schema v2 | Every rule in isolation plus the pipeline end to end; migration 1→2 |
+| 2.2 | `:core:parser`: bank SMS and payment-app notification parsers (India first), fingerprints and masked excerpts | Corpus of real-format messages per bank and app |
+| 2.3 | Review queue screen: confirm, edit, reject, merge duplicates; category suggestions that teach the engine | ViewModel tests |
+| 2.4 | `:import`: CSV statement import with column mapping, through the same pipeline (no permissions needed) | Sample bank CSVs, re-import skips duplicates |
+| 2.5 | `:capture`: notification listener for allowlisted payment apps, SMS receiver and inbox scan in the sideload `full` flavor, permission disclosure screens, `play` flavor without SMS | Flavor permission gates in CI, capture tests |
+| 2.6 | Real-device testing of capture and fixes | Regression tests |
 
 CSV import is pulled forward from Phase 4 because it is the only automatic path that needs no
-special permission, and it shares the same processing pipeline.
+special permission. Automation rules are recorded in decision 0006.
 
 ## Phase 3: planning
 
