@@ -45,6 +45,12 @@ import androidx.navigation.navArgument
 import app.spendsense.BuildConfig
 import app.spendsense.core.ui.component.EmptyState
 import app.spendsense.core.ui.component.SpendSenseIcons
+import app.spendsense.feature.accounts.AccountArgs
+import app.spendsense.feature.accounts.AccountEditorScreen
+import app.spendsense.feature.accounts.AccountsScreen
+import app.spendsense.feature.categories.CategoriesScreen
+import app.spendsense.feature.categories.CategoryArgs
+import app.spendsense.feature.categories.CategoryEditorScreen
 import app.spendsense.feature.dashboard.DashboardScreen
 import app.spendsense.feature.settings.SettingsScreen
 import app.spendsense.feature.transactions.editor.EditorArgs
@@ -100,7 +106,9 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
         },
     ) { padding ->
         NavHost(navController = navController, startDestination = TopLevelDestination.HOME.route) {
-            composable(TopLevelDestination.HOME.route) { DashboardScreen(contentPadding = padding) }
+            composable(TopLevelDestination.HOME.route) {
+                DashboardScreen(contentPadding = padding, onManageAccounts = { navController.navigate(Routes.ACCOUNTS) })
+            }
             composable(TopLevelDestination.TRANSACTIONS.route) {
                 TransactionsScreen(
                     contentPadding = padding,
@@ -114,7 +122,41 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
                 Placeholder(padding, "Analytics", "Income vs expenses and category breakdowns arrive in step 1.6.")
             }
             composable(Routes.SETTINGS) {
-                SettingsScreen(versionName = BuildConfig.VERSION_NAME, onBack = { navController.popBackStack() })
+                SettingsScreen(
+                    versionName = BuildConfig.VERSION_NAME,
+                    onBack = { navController.popBackStack() },
+                    onAccounts = { navController.navigate(Routes.ACCOUNTS) },
+                    onCategories = { navController.navigate(Routes.CATEGORIES) },
+                )
+            }
+            composable(Routes.ACCOUNTS) {
+                AccountsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenAccount = { id -> navController.navigate(Routes.accountEditor(id)) },
+                    onAddAccount = { navController.navigate(Routes.accountEditor()) },
+                )
+            }
+            composable(
+                Routes.ACCOUNT_EDITOR,
+                arguments = listOf(navArgument(AccountArgs.ACCOUNT_ID) { type = NavType.LongType }),
+            ) {
+                AccountEditorScreen(onDone = { navController.popBackStack() })
+            }
+            composable(Routes.CATEGORIES) {
+                CategoriesScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenCategory = { id -> navController.navigate(Routes.categoryEditor(id)) },
+                    onAddCategory = { kind -> navController.navigate(Routes.categoryEditor(kind = kind.name)) },
+                )
+            }
+            composable(
+                Routes.CATEGORY_EDITOR,
+                arguments = listOf(
+                    navArgument(CategoryArgs.CATEGORY_ID) { type = NavType.LongType },
+                    navArgument(CategoryArgs.KIND) { type = NavType.StringType; defaultValue = "EXPENSE" },
+                ),
+            ) {
+                CategoryEditorScreen(onDone = { navController.popBackStack() })
             }
             composable(
                 Routes.NEW_TRANSACTION,

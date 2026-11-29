@@ -184,9 +184,9 @@ private fun EditorFields(
                 onSelect = actions::onCounterAccountChange,
                 error = errors.firstOrNull { it == FormError.DESTINATION_REQUIRED || it == FormError.SAME_ACCOUNT }?.message(),
                 emptyHint = when (form.type) {
-                    TransactionType.CREDIT_CARD_PAYMENT -> "Add a credit card account first (Settings → Accounts, step 1.5)"
+                    TransactionType.CREDIT_CARD_PAYMENT -> "Add a credit card account first in Settings → Accounts"
                     TransactionType.LOAN_REPAYMENT -> "No loan accounts yet. You can save without one."
-                    else -> "Add another account first (Settings → Accounts, step 1.5)"
+                    else -> "Add another account first in Settings → Accounts"
                 },
             )
         }

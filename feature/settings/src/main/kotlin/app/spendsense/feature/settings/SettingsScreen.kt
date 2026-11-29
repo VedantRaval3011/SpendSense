@@ -42,13 +42,22 @@ data class SettingsEntry(
  * The Settings sections named in the product spec. Entries whose screens arrive in later steps
  * say when, instead of opening an empty screen.
  */
-fun defaultSettingsEntries(): List<SettingsEntry> = listOf(
-    SettingsEntry("Accounts", "Bank accounts, cards, cash wallets and opening balances", Icons.Filled.AccountCircle, "Coming in step 1.5"),
-    SettingsEntry("Categories", "Custom categories, subcategories, icons and colours", Icons.Filled.Star, "Coming in step 1.5"),
+fun defaultSettingsEntries(
+    onAccounts: (() -> Unit)? = null,
+    onCategories: (() -> Unit)? = null,
+): List<SettingsEntry> = listOf(
+    SettingsEntry(
+        "Accounts", "Bank accounts, cards, cash wallets and opening balances", Icons.Filled.AccountCircle,
+        availability = if (onAccounts == null) "Not available" else null, onClick = onAccounts,
+    ),
+    SettingsEntry(
+        "Categories", "Custom categories, subcategories, icons and colours", Icons.Filled.Star,
+        availability = if (onCategories == null) "Not available" else null, onClick = onCategories,
+    ),
     SettingsEntry("Automation", "Bank SMS and payment notifications", Icons.Filled.Build, "Coming in Phase 2"),
     SettingsEntry("Import / export", "Statement import and CSV export of your data", Icons.Filled.Share, "Export in step 1.7, import in Phase 2"),
     SettingsEntry("Security", "Biometric app lock", Icons.Filled.Lock, "Coming in step 1.7"),
-    SettingsEntry("Preferences", "Currency INR · default account", Icons.Filled.Settings, "More options in step 1.5"),
+    SettingsEntry("Preferences", "Currency INR · the last account you used is preselected", Icons.Filled.Settings, "More options in step 1.7"),
     SettingsEntry("Backup", "Encrypted backup file you control", Icons.Filled.Refresh, "Coming in Phase 4"),
 )
 
@@ -57,7 +66,9 @@ fun defaultSettingsEntries(): List<SettingsEntry> = listOf(
 fun SettingsScreen(
     versionName: String,
     onBack: () -> Unit,
-    entries: List<SettingsEntry> = defaultSettingsEntries(),
+    onAccounts: () -> Unit,
+    onCategories: () -> Unit,
+    entries: List<SettingsEntry> = defaultSettingsEntries(onAccounts, onCategories),
 ) {
     Scaffold(
         topBar = {

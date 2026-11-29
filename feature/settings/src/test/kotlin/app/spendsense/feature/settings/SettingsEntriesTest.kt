@@ -18,4 +18,12 @@ class SettingsEntriesTest {
     fun unbuiltSectionsSayWhenTheyArrive() {
         assertTrue(defaultSettingsEntries().filter { it.onClick == null }.all { !it.availability.isNullOrBlank() })
     }
+
+    @Test
+    fun accountsAndCategoriesOpenWhenWired() {
+        val entries = defaultSettingsEntries(onAccounts = {}, onCategories = {})
+        val open = entries.filter { it.onClick != null }.map { it.title }
+        assertEquals(listOf("Accounts", "Categories"), open)
+        assertTrue(entries.filter { it.onClick != null }.all { it.availability == null })
+    }
 }

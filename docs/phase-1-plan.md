@@ -15,7 +15,7 @@ subcategories, edit and delete, summaries, balances, category analytics, offline
 | 1.2 ✔ | `:core:data` repositories and use cases (save/edit/delete transaction with validation, accounts, categories), DataStore preferences | Repository and use-case tests with fakes |
 | 1.3 ✔ | `:core:ui` design system; app shell: bottom navigation (Home, Transactions, Budgets, Analytics), global Add button (Add Income / Add Expense), Settings | Navigation and ViewModel tests |
 | 1.4 ✔ | `:feature:transactions`: add/edit/delete expense and income with amount, merchant, category, subcategory, account, date, payment method, description, notes; transfers, card payments, loan repayments; splits; refund of an expense; history with month switcher, search and type filters. (`:feature:income` arrives with recurring income in Phase 3; Add income uses the same editor.) | Form rules, editor and history ViewModels |
-| 1.5 | `:feature:accounts` (create, edit, archive, opening and calculated balances); `:feature:categories` (custom categories and subcategories, icons, colours, rename, archive, limits) | Balance display, category limits and precedence |
+| 1.5 ✔ | `:feature:accounts` (create, edit, archive, opening and calculated balances); `:feature:categories` (custom categories and subcategories, icons, colours, rename, archive, limits) | Balance display, category limits and precedence |
 | 1.6 | `:feature:dashboard`, `:feature:analytics` (basic): month summary, income vs expenses, savings rate, category breakdown (Vico charts), account balances | Report calculations |
 | 1.7 | Security and data control: biometric app lock, CSV export, delete-all-data; `:feature:settings` | Lock state, export contents |
 | 1.8 | Real-device testing and fixes | Bug-fix regression tests |

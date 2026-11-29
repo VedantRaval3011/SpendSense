@@ -12,6 +12,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -32,13 +33,17 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-fun DashboardScreen(contentPadding: PaddingValues, viewModel: DashboardViewModel = hiltViewModel()) {
+fun DashboardScreen(
+    contentPadding: PaddingValues,
+    onManageAccounts: () -> Unit,
+    viewModel: DashboardViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    DashboardContent(state, contentPadding)
+    DashboardContent(state, contentPadding, onManageAccounts)
 }
 
 @Composable
-internal fun DashboardContent(state: DashboardUiState, contentPadding: PaddingValues) {
+internal fun DashboardContent(state: DashboardUiState, contentPadding: PaddingValues, onManageAccounts: () -> Unit = {}) {
     when (state) {
         DashboardUiState.Loading -> Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
@@ -49,12 +54,12 @@ internal fun DashboardContent(state: DashboardUiState, contentPadding: PaddingVa
                 message = "${state.reason}\nNothing has been changed or deleted.",
             )
         }
-        is DashboardUiState.Ready -> ReadyContent(state, contentPadding)
+        is DashboardUiState.Ready -> ReadyContent(state, contentPadding, onManageAccounts)
     }
 }
 
 @Composable
-private fun ReadyContent(state: DashboardUiState.Ready, contentPadding: PaddingValues) {
+private fun ReadyContent(state: DashboardUiState.Ready, contentPadding: PaddingValues, onManageAccounts: () -> Unit) {
     val dark = isSystemInDarkTheme()
     val incomeColor = if (dark) FinanceColors.IncomeDark else FinanceColors.Income
     val expenseColor = if (dark) FinanceColors.ExpenseDark else FinanceColors.Expense
@@ -106,6 +111,7 @@ private fun ReadyContent(state: DashboardUiState.Ready, contentPadding: PaddingV
                 }
                 HorizontalDivider()
                 LabelValueRow("Net worth", MoneyFormat.format(state.netWorthMinor), emphasise = true)
+                TextButton(onClick = onManageAccounts) { Text("Manage accounts") }
             }
         }
     }
