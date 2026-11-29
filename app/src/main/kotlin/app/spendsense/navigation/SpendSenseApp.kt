@@ -1,0 +1,180 @@
+package app.spendsense.navigation
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import app.spendsense.BuildConfig
+import app.spendsense.core.ui.component.EmptyState
+import app.spendsense.core.ui.component.SpendSenseIcons
+import app.spendsense.feature.dashboard.DashboardScreen
+import app.spendsense.feature.settings.SettingsScreen
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+    val currentTab = TopLevelDestination.entries.firstOrNull { tab ->
+        currentDestination?.hierarchy?.any { it.route == tab.route } == true
+    }
+    var showAddSheet by rememberSaveable { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            if (currentTab != null) {
+                TopAppBar(
+                    title = { Text(if (currentTab == TopLevelDestination.HOME) "SpendSense" else currentTab.label) },
+                    actions = {
+                        IconButton(onClick = { navController.navigate(Routes.SETTINGS) }) {
+                            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                        }
+                    },
+                )
+            }
+        },
+        bottomBar = {
+            if (currentTab != null) {
+                NavigationBar {
+                    TopLevelDestination.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == currentTab,
+                            onClick = { navController.navigateToTab(tab) },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+        floatingActionButton = {
+            if (currentTab != null) {
+                ExtendedFloatingActionButton(
+                    onClick = { showAddSheet = true },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text("Add") },
+                )
+            }
+        },
+    ) { padding ->
+        NavHost(navController = navController, startDestination = TopLevelDestination.HOME.route) {
+            composable(TopLevelDestination.HOME.route) { DashboardScreen(contentPadding = padding) }
+            composable(TopLevelDestination.TRANSACTIONS.route) {
+                Placeholder(padding, "Transaction history", "Search, filters, edit and delete arrive in step 1.4.")
+            }
+            composable(TopLevelDestination.BUDGETS.route) {
+                Placeholder(padding, "Budgets", "Monthly, weekly and category budgets with alerts arrive in Phase 3.")
+            }
+            composable(TopLevelDestination.ANALYTICS.route) {
+                Placeholder(padding, "Analytics", "Income vs expenses and category breakdowns arrive in step 1.6.")
+            }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(versionName = BuildConfig.VERSION_NAME, onBack = { navController.popBackStack() })
+            }
+            composable(Routes.ADD_EXPENSE) {
+                FormPlaceholder("Add expense", onBack = { navController.popBackStack() })
+            }
+            composable(Routes.ADD_INCOME) {
+                FormPlaceholder("Add income", onBack = { navController.popBackStack() })
+            }
+        }
+    }
+
+    if (showAddSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val scope = rememberCoroutineScope()
+        fun choose(route: String) {
+            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                showAddSheet = false
+                navController.navigate(route)
+            }
+        }
+        ModalBottomSheet(onDismissRequest = { showAddSheet = false }, sheetState = sheetState) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
+                AddOption("Add expense", "Money you spent", SpendSenseIcons.Expense) { choose(Routes.ADD_EXPENSE) }
+                AddOption("Add income", "Money you received", SpendSenseIcons.Income) { choose(Routes.ADD_INCOME) }
+            }
+        }
+    }
+}
+
+/** Switches tab, keeping one copy of each tab on the back stack and restoring its state. */
+private fun NavHostController.navigateToTab(tab: TopLevelDestination) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+@Composable
+private fun AddOption(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        supportingContent = { Text(subtitle) },
+    )
+}
+
+@Composable
+private fun Placeholder(padding: PaddingValues, title: String, message: String) {
+    Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center) {
+        EmptyState(title = title, message = message)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FormPlaceholder(title: String, onBack: () -> Unit) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                },
+            )
+        },
+    ) { padding ->
+        Placeholder(padding, title, "The full form (amount, merchant, category, account, date, payment method, notes) arrives in step 1.4.")
+    }
+}

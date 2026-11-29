@@ -10,6 +10,7 @@ androidxComposeBom = "2025.09.01"
 androidxCore = "1.15.0"
 androidxDataStore = "1.2.0"
 androidxLifecycle = "2.10.0"
+androidxNavigation = "2.8.5"
 androidxTestCore = "1.7.0-rc01"
 androidxTestExt = "1.3.0-rc01"
 hilt = "2.59"
@@ -28,6 +29,9 @@ android-desugarJdkLibs = { group = "com.android.tools", name = "desugar_jdk_libs
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidxActivity" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "androidxComposeBom" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-material-iconsCore = { group = "androidx.compose.material", name = "material-icons-core" }
+androidx-compose-ui-test = { group = "androidx.compose.ui", name = "ui-test-junit4" }
+androidx-compose-ui-testManifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
@@ -35,6 +39,7 @@ androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = 
 androidx-dataStore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "androidxDataStore" }
 androidx-hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version.ref = "hiltExt" }
 androidx-lifecycle-runtimeCompose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "androidxLifecycle" }
+androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "androidxNavigation" }
 androidx-lifecycle-viewModelCompose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "androidxLifecycle" }
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
 androidx-test-ext = { group = "androidx.test.ext", name = "junit-ktx", version.ref = "androidxTestExt" }
@@ -75,6 +80,7 @@ room = { id = "androidx.room", version.ref = "room" }
 # Plugins defined by this project (build-logic)
 spendsense-android-application = { id = "spendsense.android.application" }
 spendsense-android-application-compose = { id = "spendsense.android.application.compose" }
+spendsense-android-feature = { id = "spendsense.android.feature" }
 spendsense-android-library = { id = "spendsense.android.library" }
 spendsense-android-library-compose = { id = "spendsense.android.library.compose" }
 spendsense-android-room = { id = "spendsense.android.room" }

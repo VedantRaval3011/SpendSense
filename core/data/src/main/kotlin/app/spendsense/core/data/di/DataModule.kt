@@ -14,6 +14,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Singleton
 
 @Module
@@ -36,5 +37,9 @@ internal abstract class DataModule {
         @Provides
         @Singleton
         fun providesClock(): Clock = Clock.systemUTC()
+
+        /** Not a singleton: picks up a time-zone change the next time a screen is created. */
+        @Provides
+        fun providesZoneId(): ZoneId = ZoneId.systemDefault()
     }
 }

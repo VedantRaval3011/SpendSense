@@ -1,4 +1,4 @@
-package app.spendsense.ui.theme
+package app.spendsense.core.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -30,6 +30,14 @@ private val DarkColors = darkColorScheme(
     tertiary = Color(0xFFA6CCE0),
     error = Color(0xFFFFB4AB),
 )
+
+/** Colours with a fixed financial meaning, used alongside the Material scheme. */
+object FinanceColors {
+    val Income = Color(0xFF2E7D32)
+    val IncomeDark = Color(0xFF81C784)
+    val Expense = Color(0xFFC62828)
+    val ExpenseDark = Color(0xFFE57373)
+}
 
 @Composable
 fun SpendSenseTheme(

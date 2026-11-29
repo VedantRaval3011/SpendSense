@@ -1,4 +1,4 @@
-package app.spendsense.core.domain.usecase
+package app.spendsense.core.testing
 
 import app.spendsense.core.domain.accounting.Ledger
 import app.spendsense.core.domain.model.Account
@@ -11,6 +11,8 @@ import app.spendsense.core.domain.repository.AccountRepository
 import app.spendsense.core.domain.repository.CategoryRepository
 import app.spendsense.core.domain.repository.NewSource
 import app.spendsense.core.domain.repository.TransactionRepository
+import app.spendsense.core.domain.repository.UserPreferences
+import app.spendsense.core.domain.repository.UserPreferencesRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -117,5 +119,16 @@ class FakeCategoryRepository(
     }
     override suspend fun updateSubcategory(subcategory: Subcategory) {
         subcategories.value = subcategories.value + (subcategory.id to subcategory)
+    }
+}
+
+class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()) : UserPreferencesRepository {
+    private val state = MutableStateFlow(initial)
+    override val preferences: Flow<UserPreferences> = state
+    override suspend fun setAppLockEnabled(enabled: Boolean) {
+        state.value = state.value.copy(appLockEnabled = enabled)
+    }
+    override suspend fun setDefaultAccount(accountId: Long?) {
+        state.value = state.value.copy(defaultAccountId = accountId)
     }
 }

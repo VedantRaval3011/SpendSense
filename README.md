@@ -10,8 +10,8 @@ leave the device.
 
 ## Status
 
-Phase 1, steps 1.1–1.2: project structure, build, CI, domain model with accounting rules, the
-encrypted database, and the data layer (repositories and use cases). See the [roadmap](docs/phase-1-plan.md).
+Phase 1, steps 1.1–1.3: project structure, build, CI, domain model with accounting rules, the
+encrypted database, and the data layer, and the app shell (bottom navigation, Add button, Home, Settings). See the [roadmap](docs/phase-1-plan.md).
 
 ## Stack
 
@@ -27,6 +27,10 @@ minSdk 26, targetSdk 36. Built with Gradle 9.7 and AGP 9.3.
 | `:core:security` | Android library | Keystore-protected database key |
 | `:core:database` | Android library | Room schema v1 (all spec entities), DAOs, SQLCipher encryption |
 | `:core:data` | Android library | Repository implementations (Room, DataStore preferences) |
+| `:core:ui` | Android library | Theme, Indian money formatting, icons, shared components |
+| `:core:testing` | Pure Kotlin | In-memory repositories and coroutine rules for tests |
+| `:feature:dashboard` | Feature | Home: this month's income, spending, savings; account balances |
+| `:feature:settings` | Feature | Settings sections from the spec |
 | `build-logic` | Gradle included build | Convention plugins shared by all modules |
 
 Planned modules are listed in [docs/decisions/0004-modules.md](docs/decisions/0004-modules.md).

@@ -42,6 +42,10 @@ gradlePlugin {
             id = libs.plugins.spendsense.android.application.compose.get().pluginId
             implementationClass = "AndroidApplicationComposeConventionPlugin"
         }
+        register("androidFeature") {
+            id = libs.plugins.spendsense.android.feature.get().pluginId
+            implementationClass = "AndroidFeatureConventionPlugin"
+        }
         register("androidLibrary") {
             id = libs.plugins.spendsense.android.library.asProvider().get().pluginId
             implementationClass = "AndroidLibraryConventionPlugin"

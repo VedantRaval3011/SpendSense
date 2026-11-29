@@ -9,6 +9,9 @@ import app.spendsense.core.domain.model.TransactionStatus
 import app.spendsense.core.domain.model.TransactionType
 import app.spendsense.core.domain.repository.NewSource
 import kotlinx.coroutines.flow.first
+import app.spendsense.core.testing.FakeAccountRepository
+import app.spendsense.core.testing.FakeCategoryRepository
+import app.spendsense.core.testing.FakeTransactionRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.time.Instant

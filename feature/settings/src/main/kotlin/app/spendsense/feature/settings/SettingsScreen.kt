@@ -1,0 +1,106 @@
+package app.spendsense.feature.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+
+/** One row in Settings. [availability] is shown when the destination is not built yet. */
+data class SettingsEntry(
+    val title: String,
+    val description: String,
+    val icon: ImageVector,
+    val availability: String? = null,
+    val onClick: (() -> Unit)? = null,
+)
+
+/**
+ * The Settings sections named in the product spec. Entries whose screens arrive in later steps
+ * say when, instead of opening an empty screen.
+ */
+fun defaultSettingsEntries(): List<SettingsEntry> = listOf(
+    SettingsEntry("Accounts", "Bank accounts, cards, cash wallets and opening balances", Icons.Filled.AccountCircle, "Coming in step 1.5"),
+    SettingsEntry("Categories", "Custom categories, subcategories, icons and colours", Icons.Filled.Star, "Coming in step 1.5"),
+    SettingsEntry("Automation", "Bank SMS and payment notifications", Icons.Filled.Build, "Coming in Phase 2"),
+    SettingsEntry("Import / export", "Statement import and CSV export of your data", Icons.Filled.Share, "Export in step 1.7, import in Phase 2"),
+    SettingsEntry("Security", "Biometric app lock", Icons.Filled.Lock, "Coming in step 1.7"),
+    SettingsEntry("Preferences", "Currency INR · default account", Icons.Filled.Settings, "More options in step 1.5"),
+    SettingsEntry("Backup", "Encrypted backup file you control", Icons.Filled.Refresh, "Coming in Phase 4"),
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    versionName: String,
+    onBack: () -> Unit,
+    entries: List<SettingsEntry> = defaultSettingsEntries(),
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Settings") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())) {
+            entries.forEach { entry ->
+                item(key = entry.title) {
+                    ListItem(
+                        modifier = if (entry.onClick != null) Modifier.clickable(onClick = entry.onClick) else Modifier,
+                        leadingContent = { Icon(entry.icon, contentDescription = null) },
+                        headlineContent = { Text(entry.title) },
+                        supportingContent = {
+                            Text(
+                                if (entry.availability != null) "${entry.description}\n${entry.availability}" else entry.description,
+                            )
+                        },
+                    )
+                }
+            }
+            item { HorizontalDivider(Modifier.padding(vertical = 8.dp)) }
+            item(key = "about") {
+                ListItem(
+                    leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
+                    headlineContent = { Text("About SpendSense $versionName") },
+                    supportingContent = {
+                        Text(
+                            "No internet permission: your data cannot leave this phone.\n" +
+                                "Database encrypted with SQLCipher; key protected by Android Keystore.\n" +
+                                "Excluded from cloud backup and device transfer.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
