@@ -25,7 +25,7 @@ class AccountAndCategoryUseCasesTest {
     private val accounts = FakeAccountRepository(listOf(savings, card), transactions)
 
     @Test
-    fun accountNamesMustBeUnique() = runBlocking {
+    fun accountNamesMustBeUnique() = runBlocking<Unit> {
         val save = SaveAccountUseCase(accounts)
         assertEquals(AccountSaveResult.DuplicateName, save(Account(0, " hdfc savings ", AccountType.SAVINGS)))
         assertIs<AccountSaveResult.Saved>(save(Account(0, "Wallet", AccountType.CASH)))
@@ -33,7 +33,7 @@ class AccountAndCategoryUseCasesTest {
     }
 
     @Test
-    fun accountWithTransactionsIsArchivedNotDeleted() = runBlocking {
+    fun accountWithTransactionsIsArchivedNotDeleted() = runBlocking<Unit> {
         val remove = RemoveAccountUseCase(accounts)
         transactions.insert(txn(TransactionType.EXPENSE, 10, account = savings), app.spendsense.core.domain.repository.NewSource(app.spendsense.core.domain.model.SourceType.MANUAL, "x"))
         assertEquals(AccountRemoval.ARCHIVED, remove(savings.id))
@@ -45,7 +45,7 @@ class AccountAndCategoryUseCasesTest {
     }
 
     @Test
-    fun overviewShowsBalancesDebtAndNetWorth() = runBlocking {
+    fun overviewShowsBalancesDebtAndNetWorth() = runBlocking<Unit> {
         val src = app.spendsense.core.domain.repository.NewSource(app.spendsense.core.domain.model.SourceType.MANUAL, "f")
         transactions.insert(txn(TransactionType.EXPENSE, 4_000, account = card), src)
         transactions.insert(txn(TransactionType.CREDIT_CARD_PAYMENT, 1_000, account = savings, counter = card), src.copy(fingerprint = "g"))
@@ -65,7 +65,7 @@ class AccountAndCategoryUseCasesTest {
     private val categories = FakeCategoryRepository(listOf(food))
 
     @Test
-    fun customCategoriesAreCreatedWithUniqueNamesPerKind() = runBlocking {
+    fun customCategoriesAreCreatedWithUniqueNamesPerKind() = runBlocking<Unit> {
         val save = SaveCategoryUseCase(categories)
         assertEquals(CategorySaveResult.DuplicateName, save(Category(0, "food", CategoryKind.EXPENSE, "x", 0)))
         assertIs<CategorySaveResult.Saved>(save(Category(0, "Food", CategoryKind.INCOME, "x", 0)), "same name, other kind")
@@ -76,7 +76,7 @@ class AccountAndCategoryUseCasesTest {
     }
 
     @Test
-    fun builtInCategoriesCanBeRenamedButKeepTheirKeyAndKind() = runBlocking {
+    fun builtInCategoriesCanBeRenamedButKeepTheirKeyAndKind() = runBlocking<Unit> {
         val save = SaveCategoryUseCase(categories)
         assertIs<CategorySaveResult.Saved>(save(food.copy(name = "Eating out", colorArgb = 0xFF123456, systemKey = null)))
         val stored = categories.getCategory(food.id)!!
@@ -86,21 +86,21 @@ class AccountAndCategoryUseCasesTest {
     }
 
     @Test
-    fun archivedNamesCanBeReused() = runBlocking {
+    fun archivedNamesCanBeReused() = runBlocking<Unit> {
         val save = SaveCategoryUseCase(categories)
         save(food.copy(isArchived = true))
         assertIs<CategorySaveResult.Saved>(save(Category(0, "Food", CategoryKind.EXPENSE, "x", 0)))
     }
 
     @Test
-    fun categoryLimitIsEnforced() = runBlocking {
+    fun categoryLimitIsEnforced() = runBlocking<Unit> {
         val save = SaveCategoryUseCase(categories)
         repeat(CategoryLimits.MAX_CATEGORIES_PER_KIND - 1) { save(Category(0, "C$it", CategoryKind.EXPENSE, "x", 0)) }
         assertEquals(CategorySaveResult.LimitReached, save(Category(0, "One too many", CategoryKind.EXPENSE, "x", 0)))
     }
 
     @Test
-    fun subcategoriesAreUniqueWithinTheirCategoryAndLimited() = runBlocking {
+    fun subcategoriesAreUniqueWithinTheirCategoryAndLimited() = runBlocking<Unit> {
         val save = SaveSubcategoryUseCase(categories)
         assertIs<CategorySaveResult.Saved>(save(Subcategory(0, food.id, "Delivery")))
         assertEquals(CategorySaveResult.DuplicateName, save(Subcategory(0, food.id, "delivery")))

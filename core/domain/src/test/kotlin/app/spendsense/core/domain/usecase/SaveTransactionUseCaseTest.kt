@@ -33,7 +33,7 @@ class SaveTransactionUseCaseTest {
     private val save = SaveTransactionUseCase(transactions, accounts, categories)
 
     @Test
-    fun newManualExpenseIsConfirmedWithAManualSource() = runBlocking {
+    fun newManualExpenseIsConfirmedWithAManualSource() = runBlocking<Unit> {
         val result = save(txn(TransactionType.EXPENSE, 250, categoryId = FOOD, id = 0, status = TransactionStatus.PENDING_REVIEW))
 
         val id = assertIs<SaveResult.Saved>(result).id
@@ -46,14 +46,14 @@ class SaveTransactionUseCaseTest {
     }
 
     @Test
-    fun invalidTransactionIsNotSaved() = runBlocking {
+    fun invalidTransactionIsNotSaved() = runBlocking<Unit> {
         val result = save(txn(TransactionType.EXPENSE, 250, categoryId = SALARY, id = 0))
         assertEquals(SaveResult.Invalid(listOf(ValidationError.CategoryKindMismatch)), result)
         assertTrue(transactions.items.value.isEmpty())
     }
 
     @Test
-    fun editingMarksTheTransactionAndKeepsItsOrigin() = runBlocking {
+    fun editingMarksTheTransactionAndKeepsItsOrigin() = runBlocking<Unit> {
         val id = (save(txn(TransactionType.EXPENSE, 250, id = 0)) as SaveResult.Saved).id
         // Pretend it was originally an automatic detection with a keyword category.
         transactions.update(
@@ -76,14 +76,14 @@ class SaveTransactionUseCaseTest {
     }
 
     @Test
-    fun cardPaymentMustTargetACard() = runBlocking {
+    fun cardPaymentMustTargetACard() = runBlocking<Unit> {
         val result = save(txn(TransactionType.CREDIT_CARD_PAYMENT, 1_000, counter = cash, id = 0))
         assertIs<SaveResult.Invalid>(result)
         assertIs<SaveResult.Saved>(save(txn(TransactionType.CREDIT_CARD_PAYMENT, 1_000, counter = card, id = 0)))
     }
 
     @Test
-    fun refundLimitCountsEarlierRefunds() = runBlocking {
+    fun refundLimitCountsEarlierRefunds() = runBlocking<Unit> {
         val purchase = (save(txn(TransactionType.EXPENSE, 1_000, id = 0)) as SaveResult.Saved).id
         assertIs<SaveResult.Saved>(save(txn(TransactionType.REFUND, 700, linkedTo = purchase, id = 0)))
         assertEquals(
@@ -93,14 +93,14 @@ class SaveTransactionUseCaseTest {
     }
 
     @Test
-    fun editingARefundDoesNotCountItselfTwice() = runBlocking {
+    fun editingARefundDoesNotCountItselfTwice() = runBlocking<Unit> {
         val purchase = (save(txn(TransactionType.EXPENSE, 1_000, id = 0)) as SaveResult.Saved).id
         val refund = (save(txn(TransactionType.REFUND, 1_000, linkedTo = purchase, id = 0)) as SaveResult.Saved).id
         assertIs<SaveResult.Saved>(save(transactions.get(refund)!!.copy(note = "full refund")))
     }
 
     @Test
-    fun deleteUnlinksRefunds() = runBlocking {
+    fun deleteUnlinksRefunds() = runBlocking<Unit> {
         val purchase = (save(txn(TransactionType.EXPENSE, 1_000, id = 0)) as SaveResult.Saved).id
         val refund = (save(txn(TransactionType.REFUND, 400, linkedTo = purchase, id = 0)) as SaveResult.Saved).id
         DeleteTransactionUseCase(transactions)(purchase)

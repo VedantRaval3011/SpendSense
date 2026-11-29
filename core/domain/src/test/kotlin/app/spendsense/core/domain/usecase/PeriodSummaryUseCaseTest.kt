@@ -37,7 +37,7 @@ class PeriodSummaryUseCaseTest {
     }
 
     @Test
-    fun summaryUsesHistoryForRefundsAndIgnoresPending() = runBlocking {
+    fun summaryUsesHistoryForRefundsAndIgnoresPending() = runBlocking<Unit> {
         val octPurchase = add(txn(TransactionType.EXPENSE, 2_000, categoryId = FOOD).copy(occurredAt = Instant.parse("2026-10-20T10:00:00Z")))
         add(txn(TransactionType.REFUND, 500, linkedTo = octPurchase).copy(occurredAt = Instant.parse("2026-11-05T10:00:00Z")))
         add(txn(TransactionType.INCOME, 80_000).copy(occurredAt = Instant.parse("2026-11-01T04:00:00Z")))
