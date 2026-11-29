@@ -2,5 +2,11 @@ plugins {
     alias(libs.plugins.spendsense.jvm.library)
 }
 
-// Domain layer: models, accounting rules and (later) repository interfaces and use cases.
+// Domain layer: models, accounting rules, validation, repository interfaces and use cases.
 // Pure Kotlin: no Android, no persistence, no I/O.
+
+dependencies {
+    api(libs.kotlinx.coroutines.core)
+    api(libs.javax.inject)
+    testImplementation(libs.kotlinx.coroutines.test)
+}
