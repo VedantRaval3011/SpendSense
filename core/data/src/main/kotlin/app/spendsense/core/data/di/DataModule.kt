@@ -1,0 +1,40 @@
+package app.spendsense.core.data.di
+
+import app.spendsense.core.data.repository.DataStoreUserPreferencesRepository
+import app.spendsense.core.data.repository.RoomAccountRepository
+import app.spendsense.core.data.repository.RoomCategoryRepository
+import app.spendsense.core.data.repository.RoomTransactionRepository
+import app.spendsense.core.domain.repository.AccountRepository
+import app.spendsense.core.domain.repository.CategoryRepository
+import app.spendsense.core.domain.repository.TransactionRepository
+import app.spendsense.core.domain.repository.UserPreferencesRepository
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import java.time.Clock
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal abstract class DataModule {
+
+    @Binds
+    abstract fun bindsAccountRepository(impl: RoomAccountRepository): AccountRepository
+
+    @Binds
+    abstract fun bindsCategoryRepository(impl: RoomCategoryRepository): CategoryRepository
+
+    @Binds
+    abstract fun bindsTransactionRepository(impl: RoomTransactionRepository): TransactionRepository
+
+    @Binds
+    abstract fun bindsUserPreferencesRepository(impl: DataStoreUserPreferencesRepository): UserPreferencesRepository
+
+    companion object {
+        @Provides
+        @Singleton
+        fun providesClock(): Clock = Clock.systemUTC()
+    }
+}

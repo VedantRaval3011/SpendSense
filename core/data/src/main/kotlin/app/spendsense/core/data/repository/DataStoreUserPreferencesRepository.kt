@@ -1,0 +1,55 @@
+package app.spendsense.core.data.repository
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStoreFile
+import app.spendsense.core.domain.repository.UserPreferences
+import app.spendsense.core.domain.repository.UserPreferencesRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Non-financial settings only. Financial data lives in the encrypted database.
+ * Singleton because only one DataStore may be open per file.
+ */
+@Singleton
+internal class DataStoreUserPreferencesRepository internal constructor(
+    private val store: DataStore<Preferences>,
+) : UserPreferencesRepository {
+
+    @Inject
+    constructor(@ApplicationContext context: Context) : this(
+        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("user_preferences") },
+    )
+
+    override val preferences: Flow<UserPreferences> = store.data.map { prefs ->
+        UserPreferences(
+            currencyCode = prefs[CURRENCY] ?: UserPreferences().currencyCode,
+            appLockEnabled = prefs[APP_LOCK] ?: false,
+            defaultAccountId = prefs[DEFAULT_ACCOUNT],
+        )
+    }
+
+    override suspend fun setAppLockEnabled(enabled: Boolean) {
+        store.edit { it[APP_LOCK] = enabled }
+    }
+
+    override suspend fun setDefaultAccount(accountId: Long?) {
+        store.edit { prefs -> if (accountId == null) prefs.remove(DEFAULT_ACCOUNT) else prefs[DEFAULT_ACCOUNT] = accountId }
+    }
+
+    private companion object {
+        val CURRENCY = stringPreferencesKey("currency_code")
+        val APP_LOCK = booleanPreferencesKey("app_lock_enabled")
+        val DEFAULT_ACCOUNT = longPreferencesKey("default_account_id")
+    }
+}
