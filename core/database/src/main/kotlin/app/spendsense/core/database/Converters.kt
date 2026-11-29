@@ -1,7 +1,7 @@
 package app.spendsense.core.database
 
 import androidx.room.TypeConverter
-import app.spendsense.core.model.ReviewReason
+import app.spendsense.core.domain.model.ReviewReason
 
 /** Enums are stored by name by Room itself; only sets need a converter. */
 class Converters {
@@ -16,7 +16,7 @@ class Converters {
             emptySet()
         } else {
             value.split(SEPARATOR)
-                // Unknown names (from a newer app version) are dropped rather than crashing.
+                // Unknown names (written by a newer app version) are dropped rather than crashing.
                 .mapNotNull { name -> ReviewReason.entries.firstOrNull { it.name == name } }
                 .toSet()
         }

@@ -9,7 +9,8 @@ android {
 }
 
 dependencies {
-    api(projects.core.model)
+    api(projects.core.domain)
+    api(projects.core.security) // PassphraseStore is part of the Hilt graph the app builds
 
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.sqlcipher.android)

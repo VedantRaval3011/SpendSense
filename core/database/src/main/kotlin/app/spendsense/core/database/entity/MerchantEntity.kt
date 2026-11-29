@@ -5,35 +5,22 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import app.spendsense.core.model.CategorySource
-import app.spendsense.core.model.Merchant
+import app.spendsense.core.domain.model.Merchant
+import app.spendsense.core.domain.model.MerchantRule
+import app.spendsense.core.domain.model.MerchantRuleOrigin
+import app.spendsense.core.domain.model.RuleMatchType
 
-@Entity(
-    tableName = "merchants",
-    foreignKeys = [
-        ForeignKey(
-            entity = CategoryEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["default_category_id"],
-            onDelete = ForeignKey.SET_NULL,
-        ),
-    ],
-    indices = [
-        Index(value = ["canonical_name"], unique = true),
-        Index(value = ["default_category_id"]),
-    ],
-)
+@Entity(tableName = "merchants", indices = [Index(value = ["normalized_key"], unique = true)])
 data class MerchantEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    @ColumnInfo(name = "canonical_name") val canonicalName: String,
-    @ColumnInfo(name = "default_category_id") val defaultCategoryId: Long?,
-    @ColumnInfo(name = "category_source") val categorySource: CategorySource?,
+    val name: String,
+    @ColumnInfo(name = "normalized_key") val normalizedKey: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
 /**
- * Maps a normalised raw merchant string (for example "swiggy bangalore") to a [MerchantEntity].
- * This is how "SWIGGY*BANGALORE", "Swiggy Instamart" and "swiggy.in" all become one merchant.
+ * Maps another normalised spelling (for example "swiggy instamart bangalore") to a merchant,
+ * so different raw strings resolve to one merchant.
  */
 @Entity(
     tableName = "merchant_aliases",
@@ -45,23 +32,62 @@ data class MerchantEntity(
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [
-        Index(value = ["alias_key"], unique = true),
-        Index(value = ["merchant_id"]),
-    ],
+    indices = [Index(value = ["alias_key"], unique = true), Index(value = ["merchant_id"])],
 )
 data class MerchantAliasEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(name = "merchant_id") val merchantId: Long,
     @ColumnInfo(name = "alias_key") val aliasKey: String,
-    /** True when the user linked this alias by hand; such links are never replaced automatically. */
+    /** Linked by the user; never replaced automatically. */
     @ColumnInfo(name = "is_user_defined") val isUserDefined: Boolean,
     @ColumnInfo(name = "created_at") val createdAt: Long,
 )
 
-fun MerchantEntity.asExternalModel() = Merchant(
+@Entity(
+    tableName = "merchant_rules",
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["category_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = SubcategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["subcategory_id"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
+    indices = [
+        Index(value = ["pattern"]),
+        Index(value = ["category_id"]),
+        Index(value = ["subcategory_id"]),
+        Index(value = ["match_type", "pattern", "origin"], unique = true),
+    ],
+)
+data class MerchantRuleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "match_type") val matchType: RuleMatchType,
+    val pattern: String,
+    @ColumnInfo(name = "category_id") val categoryId: Long,
+    @ColumnInfo(name = "subcategory_id") val subcategoryId: Long?,
+    val origin: MerchantRuleOrigin,
+    val confirmations: Int,
+    @ColumnInfo(name = "is_enabled") val isEnabled: Boolean,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
+fun MerchantEntity.asExternalModel() = Merchant(id = id, name = name, normalizedKey = normalizedKey)
+
+fun MerchantRuleEntity.asExternalModel() = MerchantRule(
     id = id,
-    canonicalName = canonicalName,
-    defaultCategoryId = defaultCategoryId,
-    categorySource = categorySource,
+    matchType = matchType,
+    pattern = pattern,
+    categoryId = categoryId,
+    subcategoryId = subcategoryId,
+    origin = origin,
+    confirmations = confirmations,
+    isEnabled = isEnabled,
 )

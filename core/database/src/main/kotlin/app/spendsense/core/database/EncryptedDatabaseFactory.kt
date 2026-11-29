@@ -2,8 +2,8 @@ package app.spendsense.core.database
 
 import android.content.Context
 import androidx.room.Room
-import app.spendsense.core.database.security.DatabaseKeyException
-import app.spendsense.core.database.security.PassphraseStore
+import app.spendsense.core.security.DatabaseKeyException
+import app.spendsense.core.security.PassphraseStore
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 
 /** Opens the on-device database, encrypted with SQLCipher (AES-256). */

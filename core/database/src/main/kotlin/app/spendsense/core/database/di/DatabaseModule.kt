@@ -4,13 +4,13 @@ import android.content.Context
 import app.spendsense.core.database.EncryptedDatabaseFactory
 import app.spendsense.core.database.SpendSenseDatabase
 import app.spendsense.core.database.dao.AccountDao
-import app.spendsense.core.database.dao.CategoryCorrectionDao
 import app.spendsense.core.database.dao.CategoryDao
-import app.spendsense.core.database.dao.ImportBatchDao
 import app.spendsense.core.database.dao.MerchantDao
+import app.spendsense.core.database.dao.PlanningDao
+import app.spendsense.core.database.dao.ReviewDao
 import app.spendsense.core.database.dao.TransactionDao
-import app.spendsense.core.database.security.AndroidKeystoreKeyWrapper
-import app.spendsense.core.database.security.PassphraseStore
+import app.spendsense.core.security.AndroidKeystoreKeyWrapper
+import app.spendsense.core.security.PassphraseStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -52,8 +52,8 @@ internal object DatabaseModule {
     fun providesAccountDao(db: SpendSenseDatabase): AccountDao = db.accountDao()
 
     @Provides
-    fun providesImportBatchDao(db: SpendSenseDatabase): ImportBatchDao = db.importBatchDao()
+    fun providesReviewDao(db: SpendSenseDatabase): ReviewDao = db.reviewDao()
 
     @Provides
-    fun providesCategoryCorrectionDao(db: SpendSenseDatabase): CategoryCorrectionDao = db.categoryCorrectionDao()
+    fun providesPlanningDao(db: SpendSenseDatabase): PlanningDao = db.planningDao()
 }

@@ -1,6 +1,6 @@
 package app.spendsense.core.database
 
-import app.spendsense.core.model.ReviewReason
+import app.spendsense.core.domain.model.ReviewReason
 import org.junit.Test
 import kotlin.test.assertEquals
 
