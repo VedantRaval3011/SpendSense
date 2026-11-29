@@ -1,6 +1,10 @@
 package app.spendsense.feature.dashboard
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -25,6 +31,8 @@ import app.spendsense.core.domain.model.AccountType
 import app.spendsense.core.ui.component.EmptyState
 import app.spendsense.core.ui.component.LabelValueRow
 import app.spendsense.core.ui.component.SectionCard
+import app.spendsense.core.ui.component.ShareBar
+import app.spendsense.core.ui.transactions.AmountStyle
 import app.spendsense.core.ui.format.MoneyFormat
 import app.spendsense.core.ui.theme.FinanceColors
 import app.spendsense.core.ui.theme.SpendSenseTheme
@@ -36,14 +44,24 @@ import java.util.Locale
 fun DashboardScreen(
     contentPadding: PaddingValues,
     onManageAccounts: () -> Unit,
+    onOpenTransaction: (Long) -> Unit,
+    onSeeAllTransactions: () -> Unit,
+    onSeeAnalytics: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    DashboardContent(state, contentPadding, onManageAccounts)
+    DashboardContent(state, contentPadding, DashboardActions(onManageAccounts, onOpenTransaction, onSeeAllTransactions, onSeeAnalytics))
 }
 
+internal data class DashboardActions(
+    val onManageAccounts: () -> Unit = {},
+    val onOpenTransaction: (Long) -> Unit = {},
+    val onSeeAllTransactions: () -> Unit = {},
+    val onSeeAnalytics: () -> Unit = {},
+)
+
 @Composable
-internal fun DashboardContent(state: DashboardUiState, contentPadding: PaddingValues, onManageAccounts: () -> Unit = {}) {
+internal fun DashboardContent(state: DashboardUiState, contentPadding: PaddingValues, actions: DashboardActions = DashboardActions()) {
     when (state) {
         DashboardUiState.Loading -> Box(Modifier.fillMaxSize().padding(contentPadding), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
@@ -54,12 +72,12 @@ internal fun DashboardContent(state: DashboardUiState, contentPadding: PaddingVa
                 message = "${state.reason}\nNothing has been changed or deleted.",
             )
         }
-        is DashboardUiState.Ready -> ReadyContent(state, contentPadding, onManageAccounts)
+        is DashboardUiState.Ready -> ReadyContent(state, contentPadding, actions)
     }
 }
 
 @Composable
-private fun ReadyContent(state: DashboardUiState.Ready, contentPadding: PaddingValues, onManageAccounts: () -> Unit) {
+private fun ReadyContent(state: DashboardUiState.Ready, contentPadding: PaddingValues, actions: DashboardActions) {
     val dark = isSystemInDarkTheme()
     val incomeColor = if (dark) FinanceColors.IncomeDark else FinanceColors.Income
     val expenseColor = if (dark) FinanceColors.ExpenseDark else FinanceColors.Expense
@@ -93,8 +111,52 @@ private fun ReadyContent(state: DashboardUiState.Ready, contentPadding: PaddingV
             item {
                 EmptyState(
                     title = "No transactions this month",
-                    message = "Tap + to add an expense or income. Adding transactions arrives in the next build.",
+                    message = "Tap + to add an expense or income.",
                 )
+            }
+        }
+        if (state.topCategories.isNotEmpty()) {
+            item {
+                SectionCard(title = "Top spending") {
+                    val total = state.netSpendingMinor.coerceAtLeast(1)
+                    state.topCategories.forEach { share ->
+                        val color = share.colorArgb?.let { Color(it) } ?: MaterialTheme.colorScheme.outline
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            LabelValueRow(share.name, MoneyFormat.format(share.amountMinor))
+                            ShareBar((share.amountMinor.toFloat() / total).coerceIn(0f, 1f), color)
+                        }
+                    }
+                    TextButton(onClick = actions.onSeeAnalytics) { Text("See all categories") }
+                }
+            }
+        }
+        if (state.recent.isNotEmpty()) {
+            item {
+                SectionCard(title = "Recent transactions") {
+                    state.recent.forEach { row ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { actions.onOpenTransaction(row.id) }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                                Text(
+                                    row.date.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())) + " · " + row.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
+                            }
+                            val (text, color) = when (row.amountStyle) {
+                                AmountStyle.OUT -> "\u2212${MoneyFormat.format(row.amountMinor)}" to expenseColor
+                                AmountStyle.IN -> "+${MoneyFormat.format(row.amountMinor)}" to incomeColor
+                                AmountStyle.MOVED -> MoneyFormat.format(row.amountMinor) to MaterialTheme.colorScheme.onSurface
+                            }
+                            Text(text, color = color, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    TextButton(onClick = actions.onSeeAllTransactions) { Text("See all transactions") }
+                }
             }
         }
         item {
@@ -111,7 +173,7 @@ private fun ReadyContent(state: DashboardUiState.Ready, contentPadding: PaddingV
                 }
                 HorizontalDivider()
                 LabelValueRow("Net worth", MoneyFormat.format(state.netWorthMinor), emphasise = true)
-                TextButton(onClick = onManageAccounts) { Text("Manage accounts") }
+                TextButton(onClick = actions.onManageAccounts) { Text("Manage accounts") }
             }
         }
     }

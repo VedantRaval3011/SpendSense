@@ -46,6 +46,7 @@ import app.spendsense.BuildConfig
 import app.spendsense.core.ui.component.EmptyState
 import app.spendsense.core.ui.component.SpendSenseIcons
 import app.spendsense.feature.accounts.AccountArgs
+import app.spendsense.feature.analytics.AnalyticsScreen
 import app.spendsense.feature.accounts.AccountEditorScreen
 import app.spendsense.feature.accounts.AccountsScreen
 import app.spendsense.feature.categories.CategoriesScreen
@@ -107,7 +108,13 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
     ) { padding ->
         NavHost(navController = navController, startDestination = TopLevelDestination.HOME.route) {
             composable(TopLevelDestination.HOME.route) {
-                DashboardScreen(contentPadding = padding, onManageAccounts = { navController.navigate(Routes.ACCOUNTS) })
+                DashboardScreen(
+                    contentPadding = padding,
+                    onManageAccounts = { navController.navigate(Routes.ACCOUNTS) },
+                    onOpenTransaction = { id -> navController.navigate(Routes.editTransaction(id)) },
+                    onSeeAllTransactions = { navController.navigateToTab(TopLevelDestination.TRANSACTIONS) },
+                    onSeeAnalytics = { navController.navigateToTab(TopLevelDestination.ANALYTICS) },
+                )
             }
             composable(TopLevelDestination.TRANSACTIONS.route) {
                 TransactionsScreen(
@@ -118,9 +125,7 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
             composable(TopLevelDestination.BUDGETS.route) {
                 Placeholder(padding, "Budgets", "Monthly, weekly and category budgets with alerts arrive in Phase 3.")
             }
-            composable(TopLevelDestination.ANALYTICS.route) {
-                Placeholder(padding, "Analytics", "Income vs expenses and category breakdowns arrive in step 1.6.")
-            }
+            composable(TopLevelDestination.ANALYTICS.route) { AnalyticsScreen(contentPadding = padding) }
             composable(Routes.SETTINGS) {
                 SettingsScreen(
                     versionName = BuildConfig.VERSION_NAME,

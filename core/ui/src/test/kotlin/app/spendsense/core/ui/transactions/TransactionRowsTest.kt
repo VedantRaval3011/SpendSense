@@ -1,4 +1,4 @@
-package app.spendsense.feature.transactions.history
+package app.spendsense.core.ui.transactions
 
 import app.spendsense.core.domain.model.Account
 import app.spendsense.core.domain.model.AccountType
@@ -15,7 +15,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.test.assertEquals
 
-class HistoryModelTest {
+class TransactionRowsTest {
 
     private val ist = ZoneId.of("Asia/Kolkata")
     private val builder = RowBuilder(

@@ -10,8 +10,8 @@ leave the device.
 
 ## Status
 
-Phase 1, steps 1.1–1.5: project structure, build, CI, domain model with accounting rules, the
-encrypted database, and the data layer, the app shell, adding, editing and browsing transactions, and managing accounts and categories. See the [roadmap](docs/phase-1-plan.md).
+Phase 1, steps 1.1–1.6: project structure, build, CI, domain model with accounting rules, the
+encrypted database, and the data layer, the app shell, adding, editing and browsing transactions, managing accounts and categories, and analytics. See the [roadmap](docs/phase-1-plan.md).
 
 ## Stack
 
@@ -29,6 +29,7 @@ minSdk 26, targetSdk 36. Built with Gradle 9.7 and AGP 9.3.
 | `:core:data` | Android library | Repository implementations (Room, DataStore preferences) |
 | `:core:ui` | Android library | Theme, Indian money formatting, icons, shared components |
 | `:core:testing` | Pure Kotlin | In-memory repositories and coroutine rules for tests |
+| `:feature:analytics` | Feature | Income vs spending, savings rate, category breakdown, 6-month trend |
 | `:feature:accounts` | Feature | Accounts with balances, opening balances, archive |
 | `:feature:categories` | Feature | Custom categories and subcategories, icons, colours, archive |
 | `:feature:dashboard` | Feature | Home: this month's income, spending, savings; account balances |

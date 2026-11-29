@@ -2,7 +2,13 @@ package app.spendsense.feature.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.spendsense.core.domain.accounting.CategoryBreakdown
+import app.spendsense.core.domain.accounting.CategoryShare
 import app.spendsense.core.domain.model.AccountType
+import app.spendsense.core.domain.repository.CategoryRepository
+import app.spendsense.core.domain.repository.TransactionRepository
+import app.spendsense.core.ui.transactions.RowBuilder
+import app.spendsense.core.ui.transactions.TransactionRow
 import app.spendsense.core.domain.usecase.ObserveAccountsUseCase
 import app.spendsense.core.domain.usecase.ObservePeriodSummaryUseCase
 import app.spendsense.core.domain.usecase.Period
@@ -38,6 +44,8 @@ sealed interface DashboardUiState {
         val accounts: List<AccountRow>,
         val netWorthMinor: Long,
         val transactionCount: Int,
+        val topCategories: List<CategoryShare> = emptyList(),
+        val recent: List<TransactionRow> = emptyList(),
     ) : DashboardUiState
 
     data class Failed(val reason: String) : DashboardUiState
@@ -47,6 +55,8 @@ sealed interface DashboardUiState {
 class DashboardViewModel internal constructor(
     summary: Lazy<ObservePeriodSummaryUseCase>,
     accounts: Lazy<ObserveAccountsUseCase>,
+    categories: Lazy<CategoryRepository>,
+    transactions: Lazy<TransactionRepository>,
     clock: Clock,
     zone: ZoneId,
     ioDispatcher: CoroutineDispatcher,
@@ -58,9 +68,11 @@ class DashboardViewModel internal constructor(
     constructor(
         summary: Lazy<ObservePeriodSummaryUseCase>,
         accounts: Lazy<ObserveAccountsUseCase>,
+        categories: Lazy<CategoryRepository>,
+        transactions: Lazy<TransactionRepository>,
         clock: Clock,
         zone: ZoneId,
-    ) : this(summary, accounts, clock, zone, Dispatchers.IO)
+    ) : this(summary, accounts, categories, transactions, clock, zone, Dispatchers.IO)
 
     private val month = YearMonth.now(clock.withZone(zone))
 
@@ -68,8 +80,13 @@ class DashboardViewModel internal constructor(
         emitAll(
             combine(
                 summary.get().invoke(Period.month(month, zone)),
-                accounts.get().invoke(),
-            ) { monthSummary, overview ->
+                accounts.get().invoke(includeArchived = true),
+                categories.get().observeAllCategories(),
+                categories.get().observeAllSubcategories(),
+                transactions.get().observeRecent(RECENT_COUNT),
+            ) { monthSummary, allAccounts, categoryList, subcategoryList, recentList ->
+                val overview = allAccounts.copy(accounts = allAccounts.accounts.filterNot { it.account.isArchived })
+                val rows = RowBuilder(allAccounts.accounts.map { it.account }, categoryList, subcategoryList, zone)
                 DashboardUiState.Ready(
                     month = month,
                     incomeMinor = monthSummary.totals.incomeMinor,
@@ -79,6 +96,9 @@ class DashboardViewModel internal constructor(
                     accounts = overview.accounts.map { AccountRow(it.account.id, it.account.name, it.account.type, it.balanceMinor) },
                     netWorthMinor = overview.netWorthMinor,
                     transactionCount = monthSummary.transactionCount,
+                    topCategories = CategoryBreakdown.from(monthSummary.spendingByCategory, categoryList, subcategoryList)
+                        .shares.take(TOP_CATEGORIES),
+                    recent = recentList.map(rows::build),
                 )
             },
         )
@@ -86,4 +106,9 @@ class DashboardViewModel internal constructor(
         .flowOn(ioDispatcher)
         .catch { emit(DashboardUiState.Failed(it.message ?: it::class.java.simpleName)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DashboardUiState.Loading)
+
+    private companion object {
+        const val RECENT_COUNT = 5
+        const val TOP_CATEGORIES = 3
+    }
 }

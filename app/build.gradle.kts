@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "app.spendsense"
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
     }
 
     signingConfigs {
@@ -46,6 +46,7 @@ dependencies {
     implementation(projects.core.data)
     implementation(projects.core.ui)
     implementation(projects.feature.accounts)
+    implementation(projects.feature.analytics)
     implementation(projects.feature.categories)
     implementation(projects.feature.dashboard)
     implementation(projects.feature.settings)

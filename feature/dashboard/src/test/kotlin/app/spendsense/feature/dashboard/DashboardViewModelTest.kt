@@ -11,6 +11,7 @@ import app.spendsense.core.domain.repository.NewSource
 import app.spendsense.core.domain.usecase.ObserveAccountsUseCase
 import app.spendsense.core.domain.usecase.ObservePeriodSummaryUseCase
 import app.spendsense.core.testing.FakeAccountRepository
+import app.spendsense.core.testing.FakeCategoryRepository
 import app.spendsense.core.testing.FakeTransactionRepository
 import app.spendsense.core.testing.MainDispatcherRule
 import dagger.Lazy
@@ -44,6 +45,8 @@ class DashboardViewModelTest {
     private fun viewModel() = DashboardViewModel(
         summary = Lazy { ObservePeriodSummaryUseCase(transactions) },
         accounts = Lazy { ObserveAccountsUseCase(accounts) },
+        categories = Lazy { FakeCategoryRepository() },
+        transactions = Lazy { transactions },
         clock = clock,
         zone = ist,
         ioDispatcher = mainRule.dispatcher,
@@ -74,6 +77,8 @@ class DashboardViewModelTest {
         assertEquals(2, state.transactionCount)
         assertEquals(-200_000L, state.accounts.first { it.id == card.id }.balanceMinor)
         assertEquals(4_000_000L - 200_000L, state.netWorthMinor)
+        assertEquals(3, state.recent.size, "recent shows the latest across months")
+        assertEquals(listOf("Uncategorised"), state.topCategories.map { it.name })
     }
 
     @Test
@@ -81,6 +86,8 @@ class DashboardViewModelTest {
         val vm = DashboardViewModel(
             summary = Lazy { error("Database key could not be decrypted") },
             accounts = Lazy { ObserveAccountsUseCase(accounts) },
+            categories = Lazy { FakeCategoryRepository() },
+            transactions = Lazy { transactions },
             clock = clock,
             zone = ist,
             ioDispatcher = mainRule.dispatcher,

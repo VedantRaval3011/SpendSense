@@ -1,4 +1,4 @@
-package app.spendsense.feature.transactions.history
+package app.spendsense.core.ui.transactions
 
 import app.spendsense.core.domain.model.Account
 import app.spendsense.core.domain.model.Category
