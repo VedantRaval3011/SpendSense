@@ -49,6 +49,9 @@ sealed interface StatementReadResult {
 
     /** No header row with a date and amounts was found. */
     data object NotAStatement : StatementReadResult
+
+    /** The file is damaged or not really the spreadsheet it claims to be. */
+    data object Unreadable : StatementReadResult
 }
 
 /**
@@ -58,8 +61,18 @@ sealed interface StatementReadResult {
  */
 class StatementParser(private val zone: ZoneId = ZoneId.systemDefault()) {
 
-    fun read(text: String): StatementReadResult {
-        val table = CsvReader.read(text)
+    fun read(text: String): StatementReadResult = read(CsvReader.read(text))
+
+    /**
+     * Reads a statement file in any supported format (CSV, .xls, .xlsx, HTML saved as .xls).
+     * The first sheet that has a statement header is used.
+     */
+    fun readFile(bytes: ByteArray): StatementReadResult {
+        val tables = runCatching { SpreadsheetReader.read(bytes) }.getOrElse { return StatementReadResult.Unreadable }
+        return tables.asSequence().map { read(it) }.firstOrNull { it is StatementReadResult.Read } ?: StatementReadResult.NotAStatement
+    }
+
+    fun read(table: Table): StatementReadResult {
         val headerIndex = table.take(HEADER_SEARCH_ROWS).indexOfFirst { detectColumns(it) != null }
         if (headerIndex < 0) return StatementReadResult.NotAStatement
         val headers = table[headerIndex]
@@ -202,7 +215,15 @@ class StatementParser(private val zone: ZoneId = ZoneId.systemDefault()) {
             "d-MMM-uuuu", "d-MMM-uu", "d MMM uuuu", "d MMM uu", "d/MMM/uuuu", "d/MMM/uu", "d MMMM uuuu", "MMM d, uuuu",
         ).map { DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(it).toFormatter(Locale.ENGLISH) }
 
+        /** Excel stores dates as days since 30 Dec 1899; statements fall well inside this range. */
+        private val excelSerial = Regex("""^\d{5}(?:\.\d+)?$""")
+        private val excelEpoch: LocalDate = LocalDate.of(1899, 12, 30)
+
         fun parseDate(text: String): LocalDate? {
+            if (excelSerial.matches(text.trim())) {
+                val days = text.trim().substringBefore('.').toLong()
+                return if (days in 20_000..80_000) excelEpoch.plusDays(days) else null
+            }
             val t = text.trim().substringBefore(' ').takeIf { Regex("""\d""").containsMatchIn(it) && !it.contains(Regex("[A-Za-z]")) } ?: text.trim()
             // Some exports add a time: "29/11/2026 14:05". Try the date part first, then the whole text.
             for (candidate in listOf(t, text.trim())) {

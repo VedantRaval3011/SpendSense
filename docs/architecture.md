@@ -50,7 +50,16 @@ expressions, each covered by a sample message in `SmsParserTest` / `Notification
 
 ## Statement import
 
-`StatementParser` (`:core:parser`) reads CSV exports: it finds the header row in the first 40
+`SpreadsheetReader` recognises the file from its bytes, not its name: CSV/TSV text, legacy Excel
+.xls (`XlsReader`: OLE2 compound file + BIFF8 records, including split string tables, RK/MULRK
+numbers and cached formula results), .xlsx (`XlsxReader`: zip + XML with DTDs disabled and a cap
+on how far each part may expand), or an HTML table saved as .xls (common with Indian banks).
+Excel date cells arrive as day numbers and are converted. Encrypted (password-protected) workbooks
+are reported as unreadable. All readers are pure Kotlin with no third-party library; fixtures
+written by openpyxl, xlwt and LibreOffice (`tools/gen_statement_fixtures.py`) and a fuzz test
+over corrupted copies keep them honest.
+
+`StatementParser` (`:core:parser`) then reads the table: it finds the header row in the first 40
 lines, recognises the date, narration, debit/credit (or amount with Dr/Cr or a sign) and reference
 columns by name, and skips totals and notes. Each line becomes a `Detection` with the account the
 user picked (`Detection.accountId`), `dateOnly = true`, and a fingerprint built from account,

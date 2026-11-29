@@ -14,6 +14,8 @@ import app.spendsense.core.parser.statement.StatementParser
 import app.spendsense.core.parser.statement.StatementReadResult
 import app.spendsense.core.parser.statement.StatementRow
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
@@ -60,12 +63,21 @@ data class ImportUiState(
  * Needs no permission: the system file picker grants access to the one chosen file.
  */
 @HiltViewModel
-class ImportStatementViewModel @Inject constructor(
+class ImportStatementViewModel internal constructor(
     accounts: AccountRepository,
     imports: ImportRepository,
     private val importDetections: ImportDetectionsUseCase,
     zone: ZoneId,
+    private val parseDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        accounts: AccountRepository,
+        imports: ImportRepository,
+        importDetections: ImportDetectionsUseCase,
+        zone: ZoneId,
+    ) : this(accounts, imports, importDetections, zone, Dispatchers.Default)
 
     private val parser = StatementParser(zone)
     private val local = MutableStateFlow(ImportUiState())
@@ -85,15 +97,16 @@ class ImportStatementViewModel @Inject constructor(
 
     fun onAccountChange(id: Long) = local.update { it.copy(accountId = id) }
 
-    /** [read] returns the file's text; it runs off the main thread in the screen. */
-    fun onFileChosen(fileName: String, read: suspend () -> String) {
+    /** [read] returns the file's bytes; it runs off the main thread in the screen. */
+    fun onFileChosen(fileName: String, read: suspend () -> ByteArray) {
         local.update { it.copy(stage = ImportStage.Reading) }
         viewModelScope.launch {
-            val text = runCatching { read() }.getOrElse {
+            val bytes = runCatching { read() }.getOrElse {
                 local.update { s -> s.copy(stage = ImportStage.Failed("The file could not be opened.")) }
                 return@launch
             }
-            local.update { it.copy(stage = preview(fileName, text)) }
+            val stage = withContext(parseDispatcher) { preview(fileName, bytes) }
+            local.update { it.copy(stage = stage) }
         }
     }
 
@@ -121,12 +134,16 @@ class ImportStatementViewModel @Inject constructor(
         local.update { it.copy(stage = ImportStage.ChooseFile) }
     }
 
-    private fun preview(fileName: String, text: String): ImportStage {
-        if (text.length > MAX_CHARS) return ImportStage.Failed("This file is too large. Export a shorter period (up to about a year) and try again.")
-        return when (val result = parser.read(text)) {
+    private fun preview(fileName: String, bytes: ByteArray): ImportStage {
+        if (bytes.size > MAX_BYTES) return ImportStage.Failed("This file is too large. Export a shorter period (up to about a year) and try again.")
+        return when (val result = parser.readFile(bytes)) {
             StatementReadResult.NotAStatement -> ImportStage.Failed(
-                "No statement found in this file. SpendSense needs a CSV export with a date column and debit/credit or amount columns. " +
-                    "Excel (.xls) and PDF statements aren't supported yet; open the file in a spreadsheet app and save it as CSV.",
+                "No statement found in this file. SpendSense reads CSV and Excel (.xls, .xlsx) statements that have a date column " +
+                    "and debit/credit or amount columns. PDF statements aren't supported yet.",
+            )
+            StatementReadResult.Unreadable -> ImportStage.Failed(
+                "This file couldn't be read. It may be damaged or password-protected. Download it again without a password, " +
+                    "or open it in a spreadsheet app and save it as CSV or .xlsx.",
             )
             is StatementReadResult.Read -> {
                 if (result.rows.isEmpty()) return ImportStage.Failed("The statement has a header but no transaction lines.")
@@ -160,8 +177,8 @@ class ImportStatementViewModel @Inject constructor(
     }
 
     companion object {
-        /** About 5 MB of text: tens of thousands of lines. */
-        const val MAX_CHARS = 5_000_000
+        /** 10 MB: years of statement lines, even as an .xls. */
+        const val MAX_BYTES = 10 * 1024 * 1024
         private const val SAMPLE = 5
         private const val HISTORY = 10
         private const val PROGRESS_STEP = 10

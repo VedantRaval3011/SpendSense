@@ -1,0 +1,7 @@
+<html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body>
+<table><tr><td>Account Name</td><td>MR TEST USER</td></tr></table>
+<table border="1">
+<tr><th>Txn Date</th><th>Value Date</th><th>Description</th><th>Ref No./Cheque No.</th><th>Debit</th><th>Credit</th><th>Balance</th></tr>
+<tr><td>7 Nov 2026</td><td>7 Nov 2026</td><td>TO TRANSFER-UPI/DR/612345678905/ANITA SHARMA/SBIN/anita@oksbi/UPI</td><td>TRANSFER TO 4897691162098</td><td>150.00</td><td>&nbsp;</td><td>9,850.00</td></tr>
+<tr><td>8 Nov 2026</td><td>8 Nov 2026</td><td>CREDIT INTEREST &amp; BONUS</td><td></td><td></td><td>42.00</td><td>9,892.00</td></tr>
+</table></body></html>

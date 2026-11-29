@@ -41,7 +41,7 @@ class ImportStatementViewModelTest {
         transactions, accounts, FakeCategoryRepository(), FakeMerchantRepository(), FakeReviewRepository(transactions), clock, ist,
     )
 
-    private fun viewModel() = ImportStatementViewModel(accounts, imports, ImportDetectionsUseCase(process, imports, clock), ist)
+    private fun viewModel() = ImportStatementViewModel(accounts, imports, ImportDetectionsUseCase(process, imports, clock), ist, mainRule.dispatcher)
 
     private val csv = """
         Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance
@@ -61,7 +61,7 @@ class ImportStatementViewModelTest {
         ready(vm)
         assertEquals(hdfc.id, vm.uiState.value.accountId, "The only account is preselected")
 
-        vm.onFileChosen("hdfc-nov.csv") { csv }
+        vm.onFileChosen("hdfc-nov.csv") { csv.toByteArray() }
         val preview = assertIs<ImportStage.Preview>(vm.uiState.value.stage).preview
         assertEquals(3, preview.rowCount)
         assertEquals(80_000L, preview.totalOutMinor)
@@ -81,7 +81,7 @@ class ImportStatementViewModelTest {
     fun aFileThatIsNotAStatementExplainsWhy() = runTest(UnconfinedTestDispatcher()) {
         val vm = viewModel()
         ready(vm)
-        vm.onFileChosen("contacts.csv") { "name,phone\nRavi,98123" }
+        vm.onFileChosen("contacts.csv") { "name,phone\nRavi,98123".toByteArray() }
         val failed = assertIs<ImportStage.Failed>(vm.uiState.value.stage)
         assertTrue("CSV" in failed.message)
     }

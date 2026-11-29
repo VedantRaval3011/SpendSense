@@ -1,0 +1,89 @@
+package app.spendsense.core.parser.statement
+
+/** One sheet of cells as text, row by row. */
+typealias Table = List<List<String>>
+
+/** The file formats a statement can arrive in, recognised from the bytes rather than the name. */
+enum class StatementFormat { CSV, XLS, XLSX, HTML }
+
+/**
+ * Turns any supported statement file into tables. Banks often name files wrongly (an HTML page
+ * or tab-separated text saved as ".xls"), so the format comes from the content.
+ */
+object SpreadsheetReader {
+
+    fun detect(bytes: ByteArray): StatementFormat = when {
+        bytes.startsWith(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1) -> StatementFormat.XLS
+        bytes.startsWith(0x50, 0x4B, 0x03, 0x04) -> StatementFormat.XLSX
+        looksLikeHtml(bytes) -> StatementFormat.HTML
+        else -> StatementFormat.CSV
+    }
+
+    /** Every sheet in the file; a CSV or HTML file has one (HTML: one per table). */
+    fun read(bytes: ByteArray): List<Table> = when (detect(bytes)) {
+        StatementFormat.XLS -> XlsReader.read(bytes)
+        StatementFormat.XLSX -> XlsxReader.read(bytes)
+        StatementFormat.HTML -> HtmlTableReader.read(decode(bytes))
+        StatementFormat.CSV -> listOf(CsvReader.read(decode(bytes)))
+    }
+
+    /** UTF-8 (with or without BOM) or UTF-16 with BOM; anything else falls back to Windows-1252. */
+    fun decode(bytes: ByteArray): String = when {
+        bytes.startsWith(0xFF, 0xFE) -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16LE)
+        bytes.startsWith(0xFE, 0xFF) -> String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+        else -> {
+            val utf8 = String(bytes, Charsets.UTF_8)
+            if ('�' in utf8) String(bytes, charset("windows-1252")) else utf8.removePrefix("﻿")
+        }
+    }
+
+    private fun looksLikeHtml(bytes: ByteArray): Boolean {
+        val head = decode(bytes.copyOf(minOf(bytes.size, 4096))).lowercase()
+        return "<table" in head || "<html" in head || "<!doctype html" in head
+    }
+
+    private fun ByteArray.startsWith(vararg prefix: Int) =
+        size >= prefix.size && prefix.indices.all { this[it] == prefix[it].toByte() }
+}
+
+/** HTML tables (some banks' ".xls" downloads): rows from <tr>, cells from <td>/<th>. */
+internal object HtmlTableReader {
+    private val table = Regex("""(?is)<table\b.*?</table>""")
+    private val row = Regex("""(?is)<tr\b.*?(?:</tr>|(?=<tr\b)|$)""")
+    private val cell = Regex("""(?is)<t[dh]\b[^>]*>(.*?)(?:</t[dh]>|(?=<t[dh]\b)|(?=</tr>)|$)""")
+    private val tag = Regex("""(?s)<[^>]*>""")
+
+    fun read(html: String): List<Table> {
+        val tables = table.findAll(html).map { it.value }.toList().ifEmpty { listOf(html) }
+        return tables.map { t ->
+            row.findAll(t).map { r -> cell.findAll(r.value).map { clean(it.groupValues[1]) }.toList() }
+                .filter { cells -> cells.any { it.isNotEmpty() } }
+                .toList()
+        }.filter { it.isNotEmpty() }
+    }
+
+    private fun clean(fragment: String): String = decodeEntities(fragment.replace(Regex("""(?i)<br\s*/?>"""), " ").replace(tag, ""))
+        .replace(' ', ' ')
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+
+    private fun decodeEntities(text: String): String = text.replace(Regex("""&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);""")) { m ->
+        val e = m.groupValues[1]
+        when {
+            e.startsWith("#x") || e.startsWith("#X") -> e.drop(2).toIntOrNull(16)?.let { String(Character.toChars(it)) } ?: m.value
+            e.startsWith("#") -> e.drop(1).toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value
+            else -> when (e.lowercase()) {
+                "amp" -> "&"; "lt" -> "<"; "gt" -> ">"; "quot" -> "\""; "apos" -> "'"; "nbsp" -> " "; "rupee", "inr" -> "₹"
+                else -> m.value
+            }
+        }
+    }
+}
+
+/** Formats a spreadsheet number as text the statement parser understands. */
+internal fun excelNumber(value: Double): String {
+    if (value.isNaN() || value.isInfinite()) return ""
+    val rounded = Math.round(value * 100) / 100.0
+    return if (rounded == Math.floor(rounded) && kotlin.math.abs(rounded) < 1e15) rounded.toLong().toString()
+    else java.math.BigDecimal.valueOf(rounded).stripTrailingZeros().toPlainString()
+}

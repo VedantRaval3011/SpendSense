@@ -62,10 +62,16 @@ fun ImportStatementScreen(
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
-            viewModel.onFileChosen(displayName(context, uri)) { readText(context, uri) }
+            viewModel.onFileChosen(displayName(context, uri)) { readBytes(context, uri) }
         }
     }
-    fun pick() = picker.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv", "application/vnd.ms-excel", "*/*"))
+    fun pick() = picker.launch(
+        arrayOf(
+            "text/csv", "text/comma-separated-values", "text/plain", "application/csv",
+            "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/octet-stream", "text/html", "*/*",
+        ),
+    )
 
     Scaffold(
         topBar = {
@@ -131,12 +137,12 @@ fun ImportStatementScreen(
 @Composable
 private fun ChooseFile(onPick: () -> Unit, enabled: Boolean) {
     Text(
-        "Download your statement as CSV from net banking, then choose it here. Lines already recorded (imported before, or seen as an SMS) " +
+        "Download your statement from net banking as Excel (.xls or .xlsx) or CSV, then choose it here. Lines already recorded (imported before, or seen as an SMS) " +
             "aren't added twice, and anything uncertain goes to the review queue.",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Button(onClick = onPick, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text("Choose CSV file") }
+    Button(onClick = onPick, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text("Choose statement file") }
     if (!enabled) Text("Add an account first in Settings → Accounts.", style = MaterialTheme.typography.bodySmall)
 }
 
@@ -187,16 +193,16 @@ private fun displayName(context: Context, uri: Uri): String =
     }.getOrNull() ?: "statement.csv"
 
 /** Reads at most a little over the import limit, so a huge file can't exhaust memory. */
-private suspend fun readText(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+private suspend fun readBytes(context: Context, uri: Uri): ByteArray = withContext(Dispatchers.IO) {
     val input = context.contentResolver.openInputStream(uri) ?: error("Cannot open file")
-    input.bufferedReader(Charsets.UTF_8).use { reader ->
-        val buffer = CharArray(64 * 1024)
-        val out = StringBuilder()
-        while (out.length <= ImportStatementViewModel.MAX_CHARS) {
-            val n = reader.read(buffer)
+    input.use { stream ->
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(64 * 1024)
+        while (out.size() <= ImportStatementViewModel.MAX_BYTES) {
+            val n = stream.read(buffer)
             if (n < 0) break
-            out.appendRange(buffer, 0, n)
+            out.write(buffer, 0, n)
         }
-        out.toString()
+        out.toByteArray()
     }
 }
