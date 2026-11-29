@@ -15,6 +15,7 @@ import app.spendsense.core.domain.model.TransactionStatus
 import app.spendsense.core.domain.model.TransactionType
 import app.spendsense.core.domain.validation.ValidationError
 import app.spendsense.core.testing.FakeAccountRepository
+import app.spendsense.core.testing.FakeMerchantRepository
 import app.spendsense.core.testing.FakeCategoryRepository
 import app.spendsense.core.testing.FakeTransactionRepository
 import kotlinx.coroutines.runBlocking
@@ -33,7 +34,7 @@ class SaveTransactionUseCaseTest {
             Category(SALARY, "Salary", CategoryKind.INCOME, "payments", 0xFF000000),
         ),
     )
-    private val save = SaveTransactionUseCase(transactions, accounts, categories)
+    private val save = SaveTransactionUseCase(transactions, accounts, categories, LearnFromUserCategoryUseCase(FakeMerchantRepository()))
 
     @Test
     fun newManualExpenseIsConfirmedWithAManualSource() = runBlocking<Unit> {

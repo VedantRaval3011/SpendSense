@@ -34,6 +34,7 @@ class SaveTransactionUseCase @Inject constructor(
     private val transactions: TransactionRepository,
     private val accounts: AccountRepository,
     private val categories: CategoryRepository,
+    private val learn: LearnFromUserCategoryUseCase,
 ) {
 
     suspend operator fun invoke(draft: Transaction): SaveResult {
@@ -43,7 +44,7 @@ class SaveTransactionUseCase @Inject constructor(
         val errors = validator(toSave).validate(toSave)
         if (errors.isNotEmpty()) return SaveResult.Invalid(errors)
 
-        return if (existing == null) {
+        val result = if (existing == null) {
             val id = transactions.insert(
                 toSave,
                 NewSource(type = SourceType.MANUAL, fingerprint = "manual:${UUID.randomUUID()}"),
@@ -53,6 +54,14 @@ class SaveTransactionUseCase @Inject constructor(
             transactions.update(toSave)
             SaveResult.Saved(toSave.id)
         }
+        // Teach the categorisation engine when the user picks a category for a merchant.
+        val chosen = toSave.categoryId
+        val changedByUser = toSave.categorySource == CategorySource.USER &&
+            (existing == null || existing.categoryId != chosen || existing.subcategoryId != toSave.subcategoryId)
+        if (chosen != null && changedByUser && toSave.splits.isEmpty()) {
+            learn(toSave.merchantName, chosen, toSave.subcategoryId)
+        }
+        return result
     }
 
     private fun prepareNew(draft: Transaction): Transaction = draft.copy(

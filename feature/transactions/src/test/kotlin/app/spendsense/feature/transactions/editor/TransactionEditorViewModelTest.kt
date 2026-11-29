@@ -11,9 +11,11 @@ import app.spendsense.core.domain.model.TransactionStatus
 import app.spendsense.core.domain.model.TransactionType
 import app.spendsense.core.domain.repository.UserPreferences
 import app.spendsense.core.domain.usecase.DeleteTransactionUseCase
+import app.spendsense.core.domain.usecase.LearnFromUserCategoryUseCase
 import app.spendsense.core.domain.usecase.SaveTransactionUseCase
 import app.spendsense.core.domain.validation.ValidationError
 import app.spendsense.core.testing.FakeAccountRepository
+import app.spendsense.core.testing.FakeMerchantRepository
 import app.spendsense.core.testing.FakeCategoryRepository
 import app.spendsense.core.testing.FakeTransactionRepository
 import app.spendsense.core.testing.FakeUserPreferencesRepository
@@ -55,7 +57,7 @@ class TransactionEditorViewModelTest {
 
     private fun viewModel(vararg args: Pair<String, Any>) = TransactionEditorViewModel(
         savedState = SavedStateHandle(mapOf(*args)),
-        saveTransaction = SaveTransactionUseCase(transactions, accounts, categories),
+        saveTransaction = SaveTransactionUseCase(transactions, accounts, categories, LearnFromUserCategoryUseCase(FakeMerchantRepository())),
         deleteTransaction = DeleteTransactionUseCase(transactions),
         transactions = transactions,
         accounts = accounts,

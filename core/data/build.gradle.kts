@@ -18,4 +18,5 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.room.runtime)
+    testImplementation(projects.core.testing)
 }

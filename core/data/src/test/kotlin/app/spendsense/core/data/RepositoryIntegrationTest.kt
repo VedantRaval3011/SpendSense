@@ -22,11 +22,13 @@ import app.spendsense.core.domain.usecase.ObservePeriodSummaryUseCase
 import app.spendsense.core.domain.usecase.Period
 import app.spendsense.core.domain.usecase.RemoveAccountUseCase
 import app.spendsense.core.domain.usecase.SaveResult
+import app.spendsense.core.domain.usecase.LearnFromUserCategoryUseCase
 import app.spendsense.core.domain.usecase.SaveTransactionUseCase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
+import app.spendsense.core.testing.FakeMerchantRepository
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -57,7 +59,7 @@ class RepositoryIntegrationTest {
         accounts = RoomAccountRepository(db.accountDao(), clock)
         categories = RoomCategoryRepository(db.categoryDao())
         transactions = RoomTransactionRepository(db.transactionDao(), clock)
-        save = SaveTransactionUseCase(transactions, accounts, categories)
+        save = SaveTransactionUseCase(transactions, accounts, categories, LearnFromUserCategoryUseCase(FakeMerchantRepository()))
     }
 
     @After

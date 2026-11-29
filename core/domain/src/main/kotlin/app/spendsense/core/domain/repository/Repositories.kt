@@ -1,12 +1,18 @@
 package app.spendsense.core.domain.repository
 
+import app.spendsense.core.domain.automation.Candidate
 import app.spendsense.core.domain.model.Account
 import app.spendsense.core.domain.model.Category
 import app.spendsense.core.domain.model.CategoryKind
 import app.spendsense.core.domain.model.Confidence
+import app.spendsense.core.domain.model.DetectionReview
+import app.spendsense.core.domain.model.Merchant
+import app.spendsense.core.domain.model.MerchantRule
+import app.spendsense.core.domain.model.ReviewResolution
 import app.spendsense.core.domain.model.SourceType
 import app.spendsense.core.domain.model.Subcategory
 import app.spendsense.core.domain.model.Transaction
+import app.spendsense.core.domain.model.TransactionStatus
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -66,6 +72,40 @@ interface TransactionRepository {
     /** Saves edits; the original creation time and sources are kept. */
     suspend fun update(transaction: Transaction)
     suspend fun delete(id: Long)
+
+    // --- Automation ---
+
+    /** Whether a message with this fingerprint was already processed. */
+    suspend fun sourceExists(fingerprint: String): Boolean
+
+    /** Transactions of exactly this amount in [from, to], any status or direction, with their source kinds. */
+    suspend fun candidatesNear(amountMinor: Long, currencyCode: String, from: Instant, to: Instant): List<Candidate>
+
+    /** Records another sighting of an existing transaction (dedup or transfer pairing). */
+    suspend fun addSource(transactionId: Long, source: NewSource)
+
+    /** Expenses in [from, to], for linking refunds. */
+    suspend fun expensesBetween(from: Instant, to: Instant): List<Transaction>
+}
+
+interface MerchantRepository {
+    suspend fun findByKey(key: String): Merchant?
+    suspend fun create(name: String, key: String): Long
+    suspend fun enabledRules(): List<MerchantRule>
+    fun observeRules(): Flow<List<MerchantRule>>
+    suspend fun insertRule(rule: MerchantRule): Long
+    suspend fun updateRule(rule: MerchantRule)
+    suspend fun deleteRule(id: Long)
+}
+
+interface ReviewRepository {
+    fun observeOpen(): Flow<List<DetectionReview>>
+    fun observeOpenCount(): Flow<Int>
+    suspend fun forTransaction(transactionId: Long): DetectionReview?
+    suspend fun create(review: DetectionReview): Long
+
+    /** Closes the review (deleting its excerpt) and sets the transaction's status, atomically. */
+    suspend fun resolve(reviewId: Long, resolution: ReviewResolution, transactionStatus: TransactionStatus)
 }
 
 data class UserPreferences(

@@ -1,14 +1,22 @@
 package app.spendsense.core.testing
 
 import app.spendsense.core.domain.accounting.Ledger
+import app.spendsense.core.domain.automation.Candidate
 import app.spendsense.core.domain.model.Account
 import app.spendsense.core.domain.model.Category
+import app.spendsense.core.domain.model.DetectionReview
+import app.spendsense.core.domain.model.Merchant
+import app.spendsense.core.domain.model.MerchantRule
+import app.spendsense.core.domain.model.ReviewResolution
+import app.spendsense.core.domain.model.TransactionType
 import app.spendsense.core.domain.model.CategoryKind
 import app.spendsense.core.domain.model.Subcategory
 import app.spendsense.core.domain.model.Transaction
 import app.spendsense.core.domain.model.TransactionStatus
 import app.spendsense.core.domain.repository.AccountRepository
 import app.spendsense.core.domain.repository.CategoryRepository
+import app.spendsense.core.domain.repository.MerchantRepository
+import app.spendsense.core.domain.repository.ReviewRepository
 import app.spendsense.core.domain.repository.NewSource
 import app.spendsense.core.domain.repository.TransactionRepository
 import app.spendsense.core.domain.repository.UserPreferences
@@ -35,6 +43,7 @@ class FakeTransactionRepository : TransactionRepository {
     override suspend fun get(id: Long) = items.value[id]
     override suspend fun refundsOf(expenseId: Long) = items.value.values.filter { it.linkedTransactionId == expenseId }
     override suspend fun insert(transaction: Transaction, source: NewSource): Long {
+        check(sources.values.flatten().none { it.fingerprint == source.fingerprint }) { "duplicate fingerprint" }
         val id = nextId++
         items.value = items.value + (id to transaction.copy(id = id))
         sources.getOrPut(id) { mutableListOf() }.add(source)
@@ -47,6 +56,21 @@ class FakeTransactionRepository : TransactionRepository {
     override suspend fun delete(id: Long) {
         items.value = (items.value - id).mapValues { (_, t) -> if (t.linkedTransactionId == id) t.copy(linkedTransactionId = null) else t }
     }
+
+    override suspend fun sourceExists(fingerprint: String) = sources.values.flatten().any { it.fingerprint == fingerprint }
+
+    override suspend fun candidatesNear(amountMinor: Long, currencyCode: String, from: Instant, to: Instant) =
+        items.value.values
+            .filter { it.amount.minorUnits == amountMinor && it.amount.currencyCode == currencyCode && it.occurredAt >= from && it.occurredAt <= to }
+            .map { Candidate(it, sources[it.id].orEmpty().map { s -> s.type }.toSet()) }
+
+    override suspend fun addSource(transactionId: Long, source: NewSource) {
+        check(sources.values.flatten().none { it.fingerprint == source.fingerprint }) { "duplicate fingerprint" }
+        sources.getOrPut(transactionId) { mutableListOf() }.add(source)
+    }
+
+    override suspend fun expensesBetween(from: Instant, to: Instant) =
+        items.value.values.filter { it.type == TransactionType.EXPENSE && it.occurredAt >= from && it.occurredAt <= to }
 
     private fun visible(all: Collection<Transaction>) =
         all.filter { it.status != TransactionStatus.REJECTED }.sortedByDescending { it.occurredAt }
@@ -130,5 +154,51 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     }
     override suspend fun setDefaultAccount(accountId: Long?) {
         state.value = state.value.copy(defaultAccountId = accountId)
+    }
+}
+
+class FakeMerchantRepository : MerchantRepository {
+    val merchants = mutableMapOf<Long, Merchant>()
+    val rules = MutableStateFlow<Map<Long, MerchantRule>>(emptyMap())
+    private var nextId = 1L
+
+    override suspend fun findByKey(key: String) = merchants.values.firstOrNull { it.normalizedKey == key }
+    override suspend fun create(name: String, key: String): Long {
+        val id = nextId++
+        merchants[id] = Merchant(id, name, key)
+        return id
+    }
+    override suspend fun enabledRules() = rules.value.values.filter { it.isEnabled }
+    override fun observeRules(): Flow<List<MerchantRule>> = rules.map { it.values.toList() }
+    override suspend fun insertRule(rule: MerchantRule): Long {
+        val id = nextId++
+        rules.value = rules.value + (id to rule.copy(id = id))
+        return id
+    }
+    override suspend fun updateRule(rule: MerchantRule) {
+        rules.value = rules.value + (rule.id to rule)
+    }
+    override suspend fun deleteRule(id: Long) {
+        rules.value = rules.value - id
+    }
+}
+
+class FakeReviewRepository(private val transactions: FakeTransactionRepository) : ReviewRepository {
+    val items = MutableStateFlow<Map<Long, DetectionReview>>(emptyMap())
+    private var nextId = 1L
+
+    override fun observeOpen(): Flow<List<DetectionReview>> = items.map { all -> all.values.filter { it.isOpen } }
+    override fun observeOpenCount(): Flow<Int> = items.map { all -> all.values.count { it.isOpen } }
+    override suspend fun forTransaction(transactionId: Long) = items.value.values.firstOrNull { it.transactionId == transactionId }
+    override suspend fun create(review: DetectionReview): Long {
+        check(items.value.values.none { it.transactionId == review.transactionId }) { "one review per transaction" }
+        val id = nextId++
+        items.value = items.value + (id to review.copy(id = id))
+        return id
+    }
+    override suspend fun resolve(reviewId: Long, resolution: ReviewResolution, transactionStatus: app.spendsense.core.domain.model.TransactionStatus) {
+        val review = items.value.getValue(reviewId)
+        items.value = items.value + (reviewId to review.copy(resolution = resolution, resolvedAt = Instant.EPOCH, maskedExcerpt = null))
+        transactions.get(review.transactionId)?.let { transactions.update(it.copy(status = transactionStatus)) }
     }
 }
