@@ -55,7 +55,9 @@ expressions, each covered by a sample message in `SmsParserTest` / `Notification
 numbers and cached formula results), .xlsx (`XlsxReader`: zip + XML with DTDs disabled and a cap
 on how far each part may expand), or an HTML table saved as .xls (common with Indian banks).
 Excel date cells arrive as day numbers and are converted. Encrypted (password-protected) workbooks
-are reported as unreadable. All readers are pure Kotlin with no third-party library; fixtures
+and files encrypted by a work profile's app protection (Microsoft Intune wraps files saved by
+managed apps in an `MSMAMARPCRYPT` AES container) are reported as protected, with how to get an
+unprotected copy; SpendSense never tries to decrypt them. Unknown binary data is reported as unreadable. All readers are pure Kotlin with no third-party library; fixtures
 written by openpyxl, xlwt and LibreOffice (`tools/gen_statement_fixtures.py`) and a fuzz test
 over corrupted copies keep them honest.
 

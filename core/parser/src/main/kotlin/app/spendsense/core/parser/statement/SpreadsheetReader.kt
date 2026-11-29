@@ -4,7 +4,7 @@ package app.spendsense.core.parser.statement
 typealias Table = List<List<String>>
 
 /** The file formats a statement can arrive in, recognised from the bytes rather than the name. */
-enum class StatementFormat { CSV, XLS, XLSX, HTML }
+enum class StatementFormat { CSV, XLS, XLSX, HTML, WORK_ENCRYPTED }
 
 /**
  * Turns any supported statement file into tables. Banks often name files wrongly (an HTML page
@@ -13,6 +13,8 @@ enum class StatementFormat { CSV, XLS, XLSX, HTML }
 object SpreadsheetReader {
 
     fun detect(bytes: ByteArray): StatementFormat = when {
+        // Microsoft Intune app protection wraps files saved by managed apps: "\0MSMAMARPCRYPT…AES/CBC".
+        String(bytes.copyOf(minOf(bytes.size, 64)), Charsets.ISO_8859_1).contains("MSMAMARPCRYPT") -> StatementFormat.WORK_ENCRYPTED
         bytes.startsWith(0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1) -> StatementFormat.XLS
         bytes.startsWith(0x50, 0x4B, 0x03, 0x04) -> StatementFormat.XLSX
         looksLikeHtml(bytes) -> StatementFormat.HTML
@@ -24,7 +26,12 @@ object SpreadsheetReader {
         StatementFormat.XLS -> XlsReader.read(bytes)
         StatementFormat.XLSX -> XlsxReader.read(bytes)
         StatementFormat.HTML -> HtmlTableReader.read(decode(bytes))
-        StatementFormat.CSV -> listOf(CsvReader.read(decode(bytes)))
+        StatementFormat.CSV -> {
+            val text = decode(bytes)
+            require(!looksBinary(text)) { "Not a spreadsheet or text file" }
+            listOf(CsvReader.read(text))
+        }
+        StatementFormat.WORK_ENCRYPTED -> throw ProtectedFileException(Protection.WORK_APP)
     }.map { table -> table.take(Limits.MAX_ROWS).map { row -> if (row.size > Limits.MAX_COLUMNS) row.take(Limits.MAX_COLUMNS) else row } }
 
     /** UTF-8 (with or without BOM) or UTF-16 with BOM; anything else falls back to Windows-1252. */
@@ -35,6 +42,14 @@ object SpreadsheetReader {
             val utf8 = String(bytes, Charsets.UTF_8)
             if ('�' in utf8) String(bytes, charset("windows-1252")) else utf8.removePrefix("﻿")
         }
+    }
+
+    /** Control characters in text mean an unknown binary format, not a CSV. */
+    private fun looksBinary(text: String): Boolean {
+        val head = text.take(4096)
+        if (head.isEmpty()) return false
+        val control = head.count { it < ' ' && it != '\n' && it != '\r' && it != '\t' || it == '\uFFFD' }
+        return control * 20 > head.length
     }
 
     private fun looksLikeHtml(bytes: ByteArray): Boolean {

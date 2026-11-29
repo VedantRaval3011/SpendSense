@@ -111,6 +111,24 @@ class SpreadsheetImportTest {
         assertEquals(listOf(Direction.DEBIT, Direction.CREDIT), result.rows.map { it.direction })
     }
 
+    /** Saved through a work-managed app (Intune app protection): only managed apps can decrypt it. */
+    @Test
+    fun workAppEncryptedFileIsExplainedNotCalledEmpty() {
+        assertEquals(StatementFormat.WORK_ENCRYPTED, SpreadsheetReader.detect(bytes("work-app-encrypted.xlsx")))
+        assertEquals(StatementReadResult.Protected(Protection.WORK_APP), parser.readFile(bytes("work-app-encrypted.xlsx")))
+    }
+
+    @Test
+    fun passwordProtectedWorkbook() {
+        assertEquals(StatementReadResult.Protected(Protection.PASSWORD), parser.readFile(bytes("password.xlsx")))
+    }
+
+    @Test
+    fun unknownBinaryIsUnreadableNotEmpty() {
+        val junk = ByteArray(3000) { (it * 37 % 256).toByte() }
+        assertEquals(StatementReadResult.Unreadable, parser.readFile(junk))
+    }
+
     @Test
     fun damagedFilesFailCleanly() {
         val xls = bytes("hdfc.xls")

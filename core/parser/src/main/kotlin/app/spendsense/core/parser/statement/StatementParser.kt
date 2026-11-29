@@ -25,7 +25,9 @@ class StatementParser(private val zone: ZoneId = ZoneId.systemDefault()) {
      * confirmed before, by [layoutSignature].
      */
     fun readFile(bytes: ByteArray, remembered: (signature: String) -> ColumnMapping? = { null }): StatementReadResult {
-        val tables = runCatching { SpreadsheetReader.read(bytes) }.getOrElse { return StatementReadResult.Unreadable }
+        val tables = runCatching { SpreadsheetReader.read(bytes) }.getOrElse { e ->
+            return if (e is ProtectedFileException) StatementReadResult.Protected(e.protection) else StatementReadResult.Unreadable
+        }
         // Last line of defence: whatever a damaged file does to the reader, the app gets an answer.
         return runCatching {
             val results = tables.asSequence().map { read(it, remembered = remembered) }

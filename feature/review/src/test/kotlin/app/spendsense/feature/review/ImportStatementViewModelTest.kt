@@ -92,6 +92,16 @@ class ImportStatementViewModelTest {
     }
 
     @Test
+    fun workAppEncryptedFileSaysHowToFixIt() = runTest(UnconfinedTestDispatcher()) {
+        val vm = viewModel()
+        ready(vm)
+        val wrapped = byteArrayOf(0) + "MSMAMARPCRYPT".toByteArray() + ByteArray(2000) { (it * 31).toByte() }
+        vm.onFileChosen("OpTransactionHistory.xls") { wrapped }
+        val failed = assertIs<ImportStage.Failed>(vm.uiState.value.stage)
+        assertTrue("work" in failed.message && "personal browser" in failed.message, failed.message)
+    }
+
+    @Test
     fun unreadableFile() = runTest(UnconfinedTestDispatcher()) {
         val vm = viewModel()
         ready(vm)

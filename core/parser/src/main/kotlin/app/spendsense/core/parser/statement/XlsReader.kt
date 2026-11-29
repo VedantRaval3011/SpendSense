@@ -12,7 +12,10 @@ import java.nio.ByteOrder
 internal object XlsReader {
 
     fun read(bytes: ByteArray): List<Table> {
-        val workbook = CompoundFile(bytes).stream("Workbook") ?: CompoundFile(bytes).stream("Book")
+        val file = CompoundFile(bytes)
+        // A password-protected .xlsx is an OLE2 file holding the encrypted package.
+        if (file.hasStream("EncryptedPackage")) throw ProtectedFileException(Protection.PASSWORD)
+        val workbook = file.stream("Workbook") ?: file.stream("Book")
             ?: throw IllegalArgumentException("No workbook in this file")
         return Biff8(workbook).sheets()
     }
@@ -58,6 +61,8 @@ internal class CompoundFile(private val data: ByteArray) {
             Entry(name, e.get(66).toInt(), e.getInt(116), e.getInt(120).toLong() and 0xFFFFFFFFL)
         }
     }
+
+    fun hasStream(name: String): Boolean = directory.any { it.type == 2 && it.name.equals(name, ignoreCase = true) }
 
     fun stream(name: String): ByteArray? {
         val entry = directory.firstOrNull { it.type == 2 && it.name.equals(name, ignoreCase = true) } ?: return null
@@ -134,7 +139,7 @@ internal class Biff8(private val stream: ByteArray) {
 
     fun sheets(): List<Table> {
         // FILEPASS: the workbook is encrypted (password-protected download). Nothing is readable.
-        require(records.none { it.type == FILEPASS }) { "This workbook is password-protected" }
+        if (records.any { it.type == FILEPASS }) throw ProtectedFileException(Protection.PASSWORD)
         val strings = sharedStrings()
         val sheetOffsets = records.filter { it.type == BOUNDSHEET && it.length >= 6 && stream[it.start + 5].toInt() == 0 }
             .map { i32(it.start) }

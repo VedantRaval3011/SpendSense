@@ -3,6 +3,20 @@ package app.spendsense.core.parser.statement
 import app.spendsense.core.domain.model.Direction
 import java.time.LocalDate
 
+/** Why a statement file can't be opened. */
+enum class Protection {
+    /** Password-protected workbook (some banks email statements this way). */
+    PASSWORD,
+
+    /**
+     * Encrypted by a work app-protection policy (Microsoft Intune): the file was saved through a
+     * work-managed app, and only managed apps can open it.
+     */
+    WORK_APP,
+}
+
+internal class ProtectedFileException(val protection: Protection) : IllegalArgumentException("Protected file: $protection")
+
 /** How numeric dates are written: 05/11/2026 is 5 November in India, 11 May in the US. */
 enum class DateOrder { DAY_FIRST, MONTH_FIRST, YEAR_FIRST }
 
@@ -120,6 +134,9 @@ sealed interface StatementReadResult {
 
     /** No dates with amounts were found. */
     data object NotAStatement : StatementReadResult
+
+    /** The file is encrypted; it has to be downloaded again without the protection. */
+    data class Protected(val protection: Protection) : StatementReadResult
 
     /** The file is damaged or not really the spreadsheet it claims to be. */
     data object Unreadable : StatementReadResult

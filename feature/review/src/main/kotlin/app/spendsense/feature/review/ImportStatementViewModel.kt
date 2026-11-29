@@ -15,6 +15,7 @@ import app.spendsense.core.parser.statement.ColumnInfo
 import app.spendsense.core.parser.statement.ColumnMapping
 import app.spendsense.core.parser.statement.ColumnRole
 import app.spendsense.core.parser.statement.InferenceReport
+import app.spendsense.core.parser.statement.Protection
 import app.spendsense.core.parser.statement.StatementParser
 import app.spendsense.core.parser.statement.StatementReadResult
 import app.spendsense.core.parser.statement.StatementRow
@@ -246,6 +247,17 @@ class ImportStatementViewModel internal constructor(
         StatementReadResult.NotAStatement -> ImportStage.Failed(
             "No statement found in this file. SpendSense looks for lines with a date and an amount, in CSV or Excel (.xls, .xlsx). " +
                 "PDF statements aren't supported yet.",
+        )
+        is StatementReadResult.Protected -> ImportStage.Failed(
+            when (result.protection) {
+                Protection.WORK_APP ->
+                    "This file is locked by your work profile's app protection (Microsoft Intune). It was saved through a " +
+                        "work-managed app, such as Edge, Outlook or OneDrive signed in with a work account, and only work apps can open it. " +
+                        "Download the statement again from your bank's app or a personal browser, then choose that file."
+                Protection.PASSWORD ->
+                    "This file is password-protected. Download the statement again without a password, or open it with the password " +
+                        "in a spreadsheet app and save a copy without one."
+            },
         )
         StatementReadResult.Unreadable -> ImportStage.Failed(
             "This file couldn't be read. It may be damaged or password-protected. Download it again without a password, " +
