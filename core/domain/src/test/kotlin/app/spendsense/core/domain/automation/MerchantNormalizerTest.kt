@@ -25,6 +25,8 @@ class MerchantNormalizerTest {
         // Only known brands lose a trailing "in": an unknown word is left alone.
         assertEquals("cabin", MerchantNormalizer.key("CABIN"))
         assertEquals("chai point", MerchantNormalizer.key("SQ*CHAI POINT"))
+        assertEquals("98123456@axl", MerchantNormalizer.displayName("98123456@AXL"))
+        assertEquals("Swiggy", MerchantNormalizer.displayName("swiggy@icici"))
     }
 
     @Test

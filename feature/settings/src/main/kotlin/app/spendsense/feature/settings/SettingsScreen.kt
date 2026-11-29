@@ -45,6 +45,7 @@ data class SettingsEntry(
 fun defaultSettingsEntries(
     onAccounts: (() -> Unit)? = null,
     onCategories: (() -> Unit)? = null,
+    onAutomation: (() -> Unit)? = null,
 ): List<SettingsEntry> = listOf(
     SettingsEntry(
         "Accounts", "Bank accounts, cards, cash wallets and opening balances", Icons.Filled.AccountCircle,
@@ -54,7 +55,10 @@ fun defaultSettingsEntries(
         "Categories", "Custom categories, subcategories, icons and colours", Icons.Filled.Star,
         availability = if (onCategories == null) "Not available" else null, onClick = onCategories,
     ),
-    SettingsEntry("Automation", "Bank SMS and payment notifications", Icons.Filled.Build, "Coming in Phase 2"),
+    SettingsEntry(
+        "Automation", "Review queue, test a bank SMS; automatic reading of SMS and notifications", Icons.Filled.Build,
+        availability = if (onAutomation == null) "Not available" else null, onClick = onAutomation,
+    ),
     SettingsEntry("Import / export", "Statement import and CSV export of your data", Icons.Filled.Share, "Export in step 1.7, import in Phase 2"),
     SettingsEntry("Security", "Biometric app lock", Icons.Filled.Lock, "Coming in step 1.7"),
     SettingsEntry("Preferences", "Currency INR · the last account you used is preselected", Icons.Filled.Settings, "More options in step 1.7"),
@@ -68,7 +72,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onAccounts: () -> Unit,
     onCategories: () -> Unit,
-    entries: List<SettingsEntry> = defaultSettingsEntries(onAccounts, onCategories),
+    onAutomation: () -> Unit,
+    entries: List<SettingsEntry> = defaultSettingsEntries(onAccounts, onCategories, onAutomation),
 ) {
     Scaffold(
         topBar = {

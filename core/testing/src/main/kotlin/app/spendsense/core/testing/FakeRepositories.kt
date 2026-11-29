@@ -190,6 +190,7 @@ class FakeReviewRepository(private val transactions: FakeTransactionRepository) 
     override fun observeOpen(): Flow<List<DetectionReview>> = items.map { all -> all.values.filter { it.isOpen } }
     override fun observeOpenCount(): Flow<Int> = items.map { all -> all.values.count { it.isOpen } }
     override suspend fun forTransaction(transactionId: Long) = items.value.values.firstOrNull { it.transactionId == transactionId }
+    override suspend fun byId(id: Long) = items.value[id]
     override suspend fun create(review: DetectionReview): Long {
         check(items.value.values.none { it.transactionId == review.transactionId }) { "one review per transaction" }
         val id = nextId++

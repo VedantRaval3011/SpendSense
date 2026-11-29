@@ -42,6 +42,7 @@ include(":feature:accounts")
 include(":feature:analytics")
 include(":feature:categories")
 include(":feature:dashboard")
+include(":feature:review")
 include(":feature:settings")
 include(":feature:transactions")
 

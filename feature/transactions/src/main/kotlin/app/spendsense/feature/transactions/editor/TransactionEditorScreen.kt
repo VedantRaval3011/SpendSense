@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.spendsense.core.domain.model.Account
 import app.spendsense.core.domain.model.Direction
 import app.spendsense.core.domain.model.PaymentMethod
+import app.spendsense.core.domain.model.TransactionStatus
 import app.spendsense.core.domain.model.TransactionType
 import app.spendsense.core.ui.component.DateField
 import app.spendsense.core.ui.component.EmptyState
@@ -247,7 +248,13 @@ private fun EditorFields(
         }
 
         Button(onClick = actions::save, enabled = !state.isSaving, modifier = Modifier.fillMaxWidth()) {
-            Text(if (form.isEditing) "Save changes" else "Save")
+            Text(
+                when {
+                    form.original?.status == TransactionStatus.PENDING_REVIEW -> "Save and confirm"
+                    form.isEditing -> "Save changes"
+                    else -> "Save"
+                },
+            )
         }
 
         val original = form.original

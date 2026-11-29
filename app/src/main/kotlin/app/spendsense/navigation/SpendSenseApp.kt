@@ -53,6 +53,9 @@ import app.spendsense.feature.categories.CategoriesScreen
 import app.spendsense.feature.categories.CategoryArgs
 import app.spendsense.feature.categories.CategoryEditorScreen
 import app.spendsense.feature.dashboard.DashboardScreen
+import app.spendsense.feature.review.AutomationScreen
+import app.spendsense.feature.review.ReviewQueueScreen
+import app.spendsense.feature.review.TryMessageScreen
 import app.spendsense.feature.settings.SettingsScreen
 import app.spendsense.feature.transactions.editor.EditorArgs
 import app.spendsense.feature.transactions.editor.TransactionEditorScreen
@@ -114,6 +117,7 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
                     onOpenTransaction = { id -> navController.navigate(Routes.editTransaction(id)) },
                     onSeeAllTransactions = { navController.navigateToTab(TopLevelDestination.TRANSACTIONS) },
                     onSeeAnalytics = { navController.navigateToTab(TopLevelDestination.ANALYTICS) },
+                    onOpenReview = { navController.navigate(Routes.REVIEW) },
                 )
             }
             composable(TopLevelDestination.TRANSACTIONS.route) {
@@ -132,6 +136,26 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
                     onBack = { navController.popBackStack() },
                     onAccounts = { navController.navigate(Routes.ACCOUNTS) },
                     onCategories = { navController.navigate(Routes.CATEGORIES) },
+                    onAutomation = { navController.navigate(Routes.AUTOMATION) },
+                )
+            }
+            composable(Routes.AUTOMATION) {
+                AutomationScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenQueue = { navController.navigate(Routes.REVIEW) },
+                    onTryMessage = { navController.navigate(Routes.TRY_MESSAGE) },
+                )
+            }
+            composable(Routes.REVIEW) {
+                ReviewQueueScreen(
+                    onBack = { navController.popBackStack() },
+                    onEdit = { id -> navController.navigate(Routes.editTransaction(id)) },
+                )
+            }
+            composable(Routes.TRY_MESSAGE) {
+                TryMessageScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenQueue = { navController.navigate(Routes.REVIEW) },
                 )
             }
             composable(Routes.ACCOUNTS) {

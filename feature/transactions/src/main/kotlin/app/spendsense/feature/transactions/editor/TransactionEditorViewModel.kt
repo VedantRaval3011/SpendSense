@@ -13,7 +13,9 @@ import app.spendsense.core.domain.repository.AccountRepository
 import app.spendsense.core.domain.repository.CategoryRepository
 import app.spendsense.core.domain.repository.TransactionRepository
 import app.spendsense.core.domain.repository.UserPreferencesRepository
+import app.spendsense.core.domain.model.TransactionStatus
 import app.spendsense.core.domain.usecase.DeleteTransactionUseCase
+import app.spendsense.core.domain.usecase.ResolveReviewUseCase
 import app.spendsense.core.domain.usecase.SaveResult
 import app.spendsense.core.domain.usecase.SaveTransactionUseCase
 import app.spendsense.core.domain.validation.ValidationError
@@ -61,6 +63,7 @@ class TransactionEditorViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val saveTransaction: SaveTransactionUseCase,
     private val deleteTransaction: DeleteTransactionUseCase,
+    private val resolveReview: ResolveReviewUseCase,
     private val transactions: TransactionRepository,
     private val accounts: AccountRepository,
     private val categories: CategoryRepository,
@@ -167,6 +170,8 @@ class TransactionEditorViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = saveTransaction(current.toTransaction(zone))) {
                 is SaveResult.Saved -> {
+                    // Saving a detected transaction from the editor is the user's review of it.
+                    if (current.original?.status == TransactionStatus.PENDING_REVIEW) resolveReview.confirmAfterEdit(result.id)
                     current.accountId?.let { preferences.setDefaultAccount(it) }
                     status.update { it.copy(isSaving = false, finished = true) }
                 }

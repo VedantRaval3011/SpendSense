@@ -6,6 +6,7 @@ import app.spendsense.core.domain.accounting.CategoryBreakdown
 import app.spendsense.core.domain.accounting.CategoryShare
 import app.spendsense.core.domain.model.AccountType
 import app.spendsense.core.domain.repository.CategoryRepository
+import app.spendsense.core.domain.repository.ReviewRepository
 import app.spendsense.core.domain.repository.TransactionRepository
 import app.spendsense.core.ui.transactions.RowBuilder
 import app.spendsense.core.ui.transactions.TransactionRow
@@ -46,6 +47,8 @@ sealed interface DashboardUiState {
         val transactionCount: Int,
         val topCategories: List<CategoryShare> = emptyList(),
         val recent: List<TransactionRow> = emptyList(),
+        /** Detected transactions waiting for the user; not in any total above. */
+        val pendingReviews: Int = 0,
     ) : DashboardUiState
 
     data class Failed(val reason: String) : DashboardUiState
@@ -57,6 +60,7 @@ class DashboardViewModel internal constructor(
     accounts: Lazy<ObserveAccountsUseCase>,
     categories: Lazy<CategoryRepository>,
     transactions: Lazy<TransactionRepository>,
+    reviews: Lazy<ReviewRepository>,
     clock: Clock,
     zone: ZoneId,
     ioDispatcher: CoroutineDispatcher,
@@ -70,9 +74,10 @@ class DashboardViewModel internal constructor(
         accounts: Lazy<ObserveAccountsUseCase>,
         categories: Lazy<CategoryRepository>,
         transactions: Lazy<TransactionRepository>,
+        reviews: Lazy<ReviewRepository>,
         clock: Clock,
         zone: ZoneId,
-    ) : this(summary, accounts, categories, transactions, clock, zone, Dispatchers.IO)
+    ) : this(summary, accounts, categories, transactions, reviews, clock, zone, Dispatchers.IO)
 
     private val month = YearMonth.now(clock.withZone(zone))
 
@@ -100,7 +105,7 @@ class DashboardViewModel internal constructor(
                         .shares.take(TOP_CATEGORIES),
                     recent = recentList.map(rows::build),
                 )
-            },
+            }.combine(reviews.get().observeOpenCount()) { ready, pending -> ready.copy(pendingReviews = pending) },
         )
     }
         .flowOn(ioDispatcher)

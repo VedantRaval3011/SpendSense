@@ -23,6 +23,8 @@ internal class RoomReviewRepository @Inject constructor(
 
     override suspend fun forTransaction(transactionId: Long): DetectionReview? = dao.forTransaction(transactionId)?.asExternalModel()
 
+    override suspend fun byId(id: Long): DetectionReview? = dao.byId(id)?.asExternalModel()
+
     override suspend fun create(review: DetectionReview): Long = dao.insert(review.copy(id = 0).asEntity())
 
     override suspend fun resolve(reviewId: Long, resolution: ReviewResolution, transactionStatus: TransactionStatus) {

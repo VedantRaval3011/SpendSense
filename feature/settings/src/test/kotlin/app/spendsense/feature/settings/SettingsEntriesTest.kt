@@ -20,10 +20,10 @@ class SettingsEntriesTest {
     }
 
     @Test
-    fun accountsAndCategoriesOpenWhenWired() {
-        val entries = defaultSettingsEntries(onAccounts = {}, onCategories = {})
+    fun builtSectionsOpenWhenWired() {
+        val entries = defaultSettingsEntries(onAccounts = {}, onCategories = {}, onAutomation = {})
         val open = entries.filter { it.onClick != null }.map { it.title }
-        assertEquals(listOf("Accounts", "Categories"), open)
+        assertEquals(listOf("Accounts", "Categories", "Automation"), open)
         assertTrue(entries.filter { it.onClick != null }.all { it.availability == null })
     }
 }

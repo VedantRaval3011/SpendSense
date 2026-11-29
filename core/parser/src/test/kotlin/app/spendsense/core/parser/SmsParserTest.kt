@@ -241,6 +241,13 @@ class SmsParserTest {
     }
 
     @Test
+    fun pastedMessageWithoutSenderIsStillRead() {
+        val d = parse("", "Rs.120.00 Dr. from A/C XXXXXX4821 and Cr. to 98123456@axl. Ref:612345678901.")
+        assertEquals("4821", d.accountSuffix)
+        assertNull(d.institution)
+    }
+
+    @Test
     fun ignoresPersonalNumbers() {
         assertEquals(IgnoreReason.NOT_FROM_A_KNOWN_SOURCE, ignored("+919812345678", "Rs 500 debited from your A/c XX1234"))
     }

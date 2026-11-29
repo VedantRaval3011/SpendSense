@@ -12,6 +12,7 @@ import app.spendsense.core.domain.usecase.ObserveAccountsUseCase
 import app.spendsense.core.domain.usecase.ObservePeriodSummaryUseCase
 import app.spendsense.core.testing.FakeAccountRepository
 import app.spendsense.core.testing.FakeCategoryRepository
+import app.spendsense.core.testing.FakeReviewRepository
 import app.spendsense.core.testing.FakeTransactionRepository
 import app.spendsense.core.testing.MainDispatcherRule
 import dagger.Lazy
@@ -47,6 +48,7 @@ class DashboardViewModelTest {
         accounts = Lazy { ObserveAccountsUseCase(accounts) },
         categories = Lazy { FakeCategoryRepository() },
         transactions = Lazy { transactions },
+        reviews = Lazy { FakeReviewRepository(transactions) },
         clock = clock,
         zone = ist,
         ioDispatcher = mainRule.dispatcher,
@@ -88,6 +90,7 @@ class DashboardViewModelTest {
             accounts = Lazy { ObserveAccountsUseCase(accounts) },
             categories = Lazy { FakeCategoryRepository() },
             transactions = Lazy { transactions },
+            reviews = Lazy { FakeReviewRepository(transactions) },
             clock = clock,
             zone = ist,
             ioDispatcher = mainRule.dispatcher,

@@ -16,6 +16,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,10 +49,11 @@ fun DashboardScreen(
     onOpenTransaction: (Long) -> Unit,
     onSeeAllTransactions: () -> Unit,
     onSeeAnalytics: () -> Unit,
+    onOpenReview: () -> Unit,
     viewModel: DashboardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    DashboardContent(state, contentPadding, DashboardActions(onManageAccounts, onOpenTransaction, onSeeAllTransactions, onSeeAnalytics))
+    DashboardContent(state, contentPadding, DashboardActions(onManageAccounts, onOpenTransaction, onSeeAllTransactions, onSeeAnalytics, onOpenReview))
 }
 
 internal data class DashboardActions(
@@ -58,6 +61,7 @@ internal data class DashboardActions(
     val onOpenTransaction: (Long) -> Unit = {},
     val onSeeAllTransactions: () -> Unit = {},
     val onSeeAnalytics: () -> Unit = {},
+    val onOpenReview: () -> Unit = {},
 )
 
 @Composable
@@ -92,6 +96,27 @@ private fun ReadyContent(state: DashboardUiState.Ready, contentPadding: PaddingV
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (state.pendingReviews > 0) {
+            item(key = "review") {
+                Card(
+                    onClick = actions.onOpenReview,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text(
+                            if (state.pendingReviews == 1) "1 transaction to review" else "${state.pendingReviews} transactions to review",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                        Text(
+                            "Not counted below until you confirm",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                    }
+                }
+            }
+        }
         item {
             SectionCard(title = monthName) {
                 LabelValueRow("Income", MoneyFormat.format(state.incomeMinor), valueColor = incomeColor)

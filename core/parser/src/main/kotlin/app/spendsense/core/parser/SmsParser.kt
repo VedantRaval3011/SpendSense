@@ -65,7 +65,7 @@ class SmsParser(private val zone: ZoneId = ZoneId.systemDefault()) {
     }
 
     private fun looksTransactional(body: String) =
-        Regex("""(?i)\b(a/?c|acct|account|card)\b""").containsMatchIn(body) && Regex("""(?i)\b(debited|credited)\b""").containsMatchIn(body)
+        Regex("""(?i)\b(a/?c|acct|account|card)\b""").containsMatchIn(body) && Regex("""(?i)\b(debited|credited|dr|cr|spent|withdrawn)\b""").containsMatchIn(body)
 
     private fun paymentMethod(body: String, isCard: Boolean): PaymentMethod? {
         val lower = body.lowercase()

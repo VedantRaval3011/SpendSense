@@ -21,6 +21,7 @@ data class SplitDraft(
 
 /** Problems the form can detect on its own, before the domain validator runs. */
 enum class FormError {
+    TYPE_REQUIRED,
     AMOUNT_REQUIRED,
     AMOUNT_INVALID,
     AMOUNT_ZERO,
@@ -130,6 +131,7 @@ data class TransactionForm(
             amount == null -> add(FormError.AMOUNT_INVALID)
             amount == 0L -> add(FormError.AMOUNT_ZERO)
         }
+        if (type == TransactionType.UNKNOWN) add(FormError.TYPE_REQUIRED)
         if (accountId == null) add(FormError.ACCOUNT_REQUIRED)
         if (type.counterAccount == CounterAccountRule.REQUIRED && counterAccountId == null) add(FormError.DESTINATION_REQUIRED)
         if (counterAccountId != null && counterAccountId == accountId) add(FormError.SAME_ACCOUNT)

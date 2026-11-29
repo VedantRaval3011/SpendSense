@@ -6,16 +6,26 @@ import app.spendsense.core.domain.model.AccountType
 import app.spendsense.core.domain.model.Category
 import app.spendsense.core.domain.model.CategoryKind
 import app.spendsense.core.domain.model.CategorySource
+import app.spendsense.core.domain.model.Confidence
+import app.spendsense.core.domain.model.DetectionReview
+import app.spendsense.core.domain.model.Direction
+import app.spendsense.core.domain.model.Money
+import app.spendsense.core.domain.model.ReviewReason
+import app.spendsense.core.domain.model.ReviewResolution
 import app.spendsense.core.domain.model.SourceType
+import app.spendsense.core.domain.model.Transaction
+import app.spendsense.core.domain.repository.NewSource
 import app.spendsense.core.domain.model.TransactionStatus
 import app.spendsense.core.domain.model.TransactionType
 import app.spendsense.core.domain.repository.UserPreferences
 import app.spendsense.core.domain.usecase.DeleteTransactionUseCase
 import app.spendsense.core.domain.usecase.LearnFromUserCategoryUseCase
+import app.spendsense.core.domain.usecase.ResolveReviewUseCase
 import app.spendsense.core.domain.usecase.SaveTransactionUseCase
 import app.spendsense.core.domain.validation.ValidationError
 import app.spendsense.core.testing.FakeAccountRepository
 import app.spendsense.core.testing.FakeMerchantRepository
+import app.spendsense.core.testing.FakeReviewRepository
 import app.spendsense.core.testing.FakeCategoryRepository
 import app.spendsense.core.testing.FakeTransactionRepository
 import app.spendsense.core.testing.FakeUserPreferencesRepository
@@ -54,11 +64,14 @@ class TransactionEditorViewModelTest {
         ),
     )
     private val preferences = FakeUserPreferencesRepository(UserPreferences(defaultAccountId = 2))
+    private val reviews = FakeReviewRepository(transactions)
+    private val save get() = SaveTransactionUseCase(transactions, accounts, categories, LearnFromUserCategoryUseCase(FakeMerchantRepository()))
 
     private fun viewModel(vararg args: Pair<String, Any>) = TransactionEditorViewModel(
         savedState = SavedStateHandle(mapOf(*args)),
-        saveTransaction = SaveTransactionUseCase(transactions, accounts, categories, LearnFromUserCategoryUseCase(FakeMerchantRepository())),
+        saveTransaction = save,
         deleteTransaction = DeleteTransactionUseCase(transactions),
+        resolveReview = ResolveReviewUseCase(reviews, transactions, save),
         transactions = transactions,
         accounts = accounts,
         categories = categories,
@@ -142,6 +155,32 @@ class TransactionEditorViewModelTest {
         again.delete()
         assertTrue(transactions.items.value.isEmpty())
         assertTrue(again.uiState.value.finished)
+    }
+
+    @Test
+    fun savingADetectedTransactionConfirmsItAndClosesItsReview() = runTest(UnconfinedTestDispatcher()) {
+        val id = transactions.insert(
+            Transaction(
+                id = 0, type = TransactionType.UNKNOWN, direction = Direction.DEBIT, amount = Money(12_000),
+                occurredAt = clock.instant(), accountId = null, status = TransactionStatus.PENDING_REVIEW, primarySource = SourceType.SMS,
+            ),
+            NewSource(type = SourceType.SMS, fingerprint = "sms:1"),
+        )
+        val reviewId = reviews.create(DetectionReview(0, id, setOf(ReviewReason.UNKNOWN_TYPE, ReviewReason.UNKNOWN_ACCOUNT), Confidence(80), "excerpt", clock.instant()))
+
+        val vm = viewModel(EditorArgs.TRANSACTION_ID to id)
+        ready(vm)
+        vm.save()
+        assertTrue(FormError.TYPE_REQUIRED in vm.uiState.value.formErrors, "An unknown kind cannot be saved as is")
+        assertTrue(FormError.ACCOUNT_REQUIRED in vm.uiState.value.formErrors)
+
+        vm.onTypeChange(TransactionType.EXPENSE)
+        vm.onAccountChange(2)
+        vm.save()
+
+        assertTrue(vm.uiState.value.finished)
+        assertEquals(TransactionStatus.CONFIRMED, transactions.items.value[id]!!.status)
+        assertEquals(ReviewResolution.EDITED_AND_CONFIRMED, reviews.items.value[reviewId]!!.resolution)
     }
 
     @Test

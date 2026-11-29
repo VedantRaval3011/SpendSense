@@ -7,6 +7,7 @@ package app.spendsense.core.domain.automation
  */
 object MerchantNormalizer {
 
+    private val bareUpiId = Regex("""[A-Za-z0-9.\-_]+@[A-Za-z0-9]+""")
     private val upiHandle = Regex("""@[a-z0-9._\-]+""")
     /** Short payment-aggregator codes in card descriptors: "MSI*SPOTIFYIN", "SQ*CAFE", "PYU*ZOMATO". */
     private val shortCodePrefix = Regex("""\b[a-z]{2,4}\*(?=[a-z])""")
@@ -56,6 +57,9 @@ object MerchantNormalizer {
     /** A readable name: a known brand's canonical name, otherwise the key in title case. */
     fun displayName(raw: String): String {
         DefaultMerchants.match(key(raw))?.let { return it.name }
+        // A bare UPI ID such as "98123456@axl" says nothing readable: show the ID itself.
+        val vpa = bareUpiId.matchEntire(raw.trim())
+        if (vpa != null && tokens(raw, dropGeneric = false).isEmpty()) return raw.trim().lowercase()
         val words = tokens(raw, dropGeneric = false).ifEmpty { key(raw).split(' ').filter { it.isNotBlank() } }
         return words.joinToString(" ") { word ->
             if (word.length <= 3 && word.all(Char::isLetter)) word.uppercase() else word.replaceFirstChar(Char::titlecase)

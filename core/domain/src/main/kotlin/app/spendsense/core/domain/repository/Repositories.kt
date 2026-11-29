@@ -102,6 +102,7 @@ interface ReviewRepository {
     fun observeOpen(): Flow<List<DetectionReview>>
     fun observeOpenCount(): Flow<Int>
     suspend fun forTransaction(transactionId: Long): DetectionReview?
+    suspend fun byId(id: Long): DetectionReview?
     suspend fun create(review: DetectionReview): Long
 
     /** Closes the review (deleting its excerpt) and sets the transaction's status, atomically. */

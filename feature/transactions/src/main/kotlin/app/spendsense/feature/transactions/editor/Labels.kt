@@ -42,6 +42,7 @@ internal fun accountTypeLabel(type: AccountType): String = when (type) {
 }
 
 internal fun FormError.message(): String = when (this) {
+    FormError.TYPE_REQUIRED -> "Choose what kind of transaction this is"
     FormError.AMOUNT_REQUIRED -> "Enter an amount"
     FormError.AMOUNT_INVALID -> "Enter a valid amount, up to 2 decimal places"
     FormError.AMOUNT_ZERO -> "Amount must be more than zero"
