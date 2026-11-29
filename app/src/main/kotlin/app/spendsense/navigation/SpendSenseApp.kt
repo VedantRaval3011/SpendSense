@@ -54,6 +54,7 @@ import app.spendsense.feature.categories.CategoryArgs
 import app.spendsense.feature.categories.CategoryEditorScreen
 import app.spendsense.feature.dashboard.DashboardScreen
 import app.spendsense.feature.review.AutomationScreen
+import app.spendsense.feature.review.ImportStatementScreen
 import app.spendsense.feature.review.ReviewQueueScreen
 import app.spendsense.feature.review.TryMessageScreen
 import app.spendsense.feature.settings.SettingsScreen
@@ -137,6 +138,13 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
                     onAccounts = { navController.navigate(Routes.ACCOUNTS) },
                     onCategories = { navController.navigate(Routes.CATEGORIES) },
                     onAutomation = { navController.navigate(Routes.AUTOMATION) },
+                    onImport = { navController.navigate(Routes.IMPORT) },
+                )
+            }
+            composable(Routes.IMPORT) {
+                ImportStatementScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenReview = { navController.navigate(Routes.REVIEW) },
                 )
             }
             composable(Routes.AUTOMATION) {

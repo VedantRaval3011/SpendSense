@@ -21,6 +21,7 @@ object Routes {
     const val AUTOMATION = "automation"
     const val REVIEW = "review"
     const val TRY_MESSAGE = "automation/try-sms"
+    const val IMPORT = "import"
     const val CATEGORY_EDITOR = "categories/edit/{categoryId}?kind={kind}"
 
     fun accountEditor(id: Long = 0) = "accounts/edit/$id"

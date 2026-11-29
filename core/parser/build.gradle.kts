@@ -8,3 +8,7 @@ plugins {
 dependencies {
     api(projects.core.domain)
 }
+
+dependencies {
+    testImplementation(projects.core.testing)
+}

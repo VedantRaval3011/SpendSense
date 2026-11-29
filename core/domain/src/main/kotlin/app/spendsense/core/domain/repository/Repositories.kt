@@ -13,6 +13,7 @@ import app.spendsense.core.domain.model.SourceType
 import app.spendsense.core.domain.model.Subcategory
 import app.spendsense.core.domain.model.Transaction
 import app.spendsense.core.domain.model.TransactionStatus
+import app.spendsense.core.domain.model.ImportHistory
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -107,6 +108,13 @@ interface ReviewRepository {
 
     /** Closes the review (deleting its excerpt) and sets the transaction's status, atomically. */
     suspend fun resolve(reviewId: Long, resolution: ReviewResolution, transactionStatus: TransactionStatus)
+}
+
+/** Record of each statement import, with its counts. The statement file is never stored. */
+interface ImportRepository {
+    fun observeImports(): Flow<List<ImportHistory>>
+    suspend fun create(history: ImportHistory): Long
+    suspend fun update(history: ImportHistory)
 }
 
 data class UserPreferences(

@@ -113,3 +113,15 @@ fun DetectionReview.asEntity() = DetectionReviewEntity(
     resolution = resolution,
     resolvedAt = resolvedAt?.toEpochMilli(),
 )
+
+fun ImportHistory.asEntity() = ImportHistoryEntity(
+    id = id,
+    sourceType = sourceType,
+    label = label,
+    importedAt = importedAt.toEpochMilli(),
+    rowCount = rowCount,
+    addedCount = addedCount,
+    duplicateCount = duplicateCount,
+    reviewCount = reviewCount,
+    failedCount = failedCount,
+)

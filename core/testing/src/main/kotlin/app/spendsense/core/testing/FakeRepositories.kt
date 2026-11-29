@@ -16,6 +16,7 @@ import app.spendsense.core.domain.model.TransactionStatus
 import app.spendsense.core.domain.repository.AccountRepository
 import app.spendsense.core.domain.repository.CategoryRepository
 import app.spendsense.core.domain.repository.MerchantRepository
+import app.spendsense.core.domain.repository.ImportRepository
 import app.spendsense.core.domain.repository.ReviewRepository
 import app.spendsense.core.domain.repository.NewSource
 import app.spendsense.core.domain.repository.TransactionRepository
@@ -201,5 +202,20 @@ class FakeReviewRepository(private val transactions: FakeTransactionRepository) 
         val review = items.value.getValue(reviewId)
         items.value = items.value + (reviewId to review.copy(resolution = resolution, resolvedAt = Instant.EPOCH, maskedExcerpt = null))
         transactions.get(review.transactionId)?.let { transactions.update(it.copy(status = transactionStatus)) }
+    }
+}
+
+class FakeImportRepository : ImportRepository {
+    val items = MutableStateFlow<Map<Long, app.spendsense.core.domain.model.ImportHistory>>(emptyMap())
+    private var nextId = 1L
+    override fun observeImports(): Flow<List<app.spendsense.core.domain.model.ImportHistory>> =
+        items.map { all -> all.values.sortedByDescending { it.importedAt } }
+    override suspend fun create(history: app.spendsense.core.domain.model.ImportHistory): Long {
+        val id = nextId++
+        items.value = items.value + (id to history.copy(id = id))
+        return id
+    }
+    override suspend fun update(history: app.spendsense.core.domain.model.ImportHistory) {
+        items.value = items.value + (history.id to history)
     }
 }

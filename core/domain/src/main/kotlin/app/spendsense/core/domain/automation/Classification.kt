@@ -49,7 +49,8 @@ object TypeClassifier {
 
     fun classify(detection: Detection, accounts: List<Account>): Classification {
         val active = accounts.filterNot { it.isArchived }
-        val own = AccountResolver.resolve(detection.accountSuffix, detection.institution, active)
+        val own = detection.accountId?.let { id -> active.firstOrNull { it.id == id } }
+            ?: AccountResolver.resolve(detection.accountSuffix, detection.institution, active)
         val other = detection.counterpartySuffix?.let { suffix -> AccountResolver.matching(suffix, active).filter { it.id != own?.id }.singleOrNull() }
         val missingAccount = if (own == null) setOf(ReviewReason.UNKNOWN_ACCOUNT) else emptySet()
 

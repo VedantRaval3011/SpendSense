@@ -48,6 +48,19 @@ expressions, each covered by a sample message in `SmsParserTest` / `Notification
 - **Notifications** are read only from an allowlist of UPI apps (Google Pay, PhonePe, Paytm,
   BHIM, Amazon Pay, CRED, MobiKwik).
 
+## Statement import
+
+`StatementParser` (`:core:parser`) reads CSV exports: it finds the header row in the first 40
+lines, recognises the date, narration, debit/credit (or amount with Dr/Cr or a sign) and reference
+columns by name, and skips totals and notes. Each line becomes a `Detection` with the account the
+user picked (`Detection.accountId`), `dateOnly = true`, and a fingerprint built from account,
+date, direction, amount, narration, reference and its occurrence number in the file, so a
+re-imported or overlapping statement is recognised line by line while two identical ₹20 lines
+on one day stay two transactions. The narration decides the kind (UPI to a known brand or a
+merchant ID → purchase; to a person → transfer at confidence 80, so review). Narrations are
+stored with long numbers masked; the file itself is never copied. `ImportDetectionsUseCase` runs
+the lines through the normal pipeline and records an `import_history` row with the counts.
+
 ## Data model (schema v1)
 
 | Table | Spec entity | Purpose |

@@ -44,6 +44,11 @@ data class Detection(
      */
     val accountSuffix: String? = null,
     val institution: String? = null,
+    /**
+     * The user's account, when the source already says which one: a statement is imported into
+     * an account the user picked. Takes precedence over [accountSuffix].
+     */
+    val accountId: Long? = null,
     /** Merchant, payee or payer as written in the message. */
     val counterparty: String? = null,
     /** Ending digits (3–4) of a second account mentioned (the card being paid, the account credited…). */
