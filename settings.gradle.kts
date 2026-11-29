@@ -31,7 +31,8 @@ rootProject.name = "SpendSense"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 include(":app")
-include(":core:model")
+include(":core:domain")
+include(":core:security")
 include(":core:database")
 
 check(JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {
