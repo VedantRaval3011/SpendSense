@@ -44,6 +44,7 @@ android {
 dependencies {
     implementation(projects.core.domain)
     implementation(projects.core.database)
+    implementation(projects.core.data)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

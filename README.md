@@ -10,8 +10,8 @@ leave the device.
 
 ## Status
 
-Phase 1, step 1.1: project structure, build, CI, domain model with accounting rules, and the
-encrypted database. See the [roadmap](docs/phase-1-plan.md).
+Phase 1, steps 1.1–1.2: project structure, build, CI, domain model with accounting rules, the
+encrypted database, and the data layer (repositories and use cases). See the [roadmap](docs/phase-1-plan.md).
 
 ## Stack
 
@@ -23,9 +23,10 @@ minSdk 26, targetSdk 36. Built with Gradle 9.7 and AGP 9.3.
 | Module | Kind | Holds |
 | --- | --- | --- |
 | `:app` | Android app | Activity, navigation, theme, screens (for now a foundation status screen) |
-| `:core:domain` | Pure Kotlin | Models, accounting rules (`Ledger`), validation |
+| `:core:domain` | Pure Kotlin | Models, accounting rules (`Ledger`), validation, repository interfaces, use cases |
 | `:core:security` | Android library | Keystore-protected database key |
 | `:core:database` | Android library | Room schema v1 (all spec entities), DAOs, SQLCipher encryption |
+| `:core:data` | Android library | Repository implementations (Room, DataStore preferences) |
 | `build-logic` | Gradle included build | Convention plugins shared by all modules |
 
 Planned modules are listed in [docs/decisions/0004-modules.md](docs/decisions/0004-modules.md).
