@@ -34,6 +34,9 @@ interface MerchantDao {
     @Update
     suspend fun updateRule(rule: MerchantRuleEntity)
 
+    @Query("SELECT * FROM merchant_rules WHERE id = :id")
+    suspend fun getRule(id: Long): MerchantRuleEntity?
+
     @Query("DELETE FROM merchant_rules WHERE id = :id")
     suspend fun deleteRule(id: Long)
 

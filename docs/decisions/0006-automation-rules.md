@@ -27,8 +27,8 @@ has unit tests.
 5. **Merchant** (`MerchantNormalizer`): gateway prefixes, UPI handles, reference numbers and legal
    suffixes are removed to get a matching key; known brands get their proper name.
 6. **Category** (`CategorisationEngine`), in the spec's order: explicit user rules → merchant
-   preferences → learned preferences (after 2 identical user choices; the latest repeated choice
-   wins) → built-in merchant mappings → keywords → none. Only categories of the right kind, never
+   preferences → learned preferences (one per merchant; it decides after 2 identical user choices,
+   and a different choice moves it and restarts the count) → built-in merchant mappings → keywords → none. Only categories of the right kind, never
    archived ones. A user's own choice is never replaced automatically.
 7. **Refund link** (`RefundLinker`): same merchant key, within 120 days, enough left to refund,
    exactly one candidate (an exact amount match is preferred). Otherwise no link.

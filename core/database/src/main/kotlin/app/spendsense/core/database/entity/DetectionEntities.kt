@@ -102,3 +102,14 @@ fun ImportHistoryEntity.asExternalModel() = ImportHistory(
     reviewCount = reviewCount,
     failedCount = failedCount,
 )
+
+fun DetectionReview.asEntity() = DetectionReviewEntity(
+    id = id,
+    transactionId = transactionId,
+    reasons = reasons,
+    confidence = confidence.value,
+    maskedExcerpt = maskedExcerpt,
+    createdAt = createdAt.toEpochMilli(),
+    resolution = resolution,
+    resolvedAt = resolvedAt?.toEpochMilli(),
+)

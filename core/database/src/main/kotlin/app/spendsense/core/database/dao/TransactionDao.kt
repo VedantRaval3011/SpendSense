@@ -10,7 +10,11 @@ import app.spendsense.core.database.entity.TransactionEntity
 import app.spendsense.core.database.entity.TransactionSourceEntity
 import app.spendsense.core.database.entity.TransactionSplitEntity
 import app.spendsense.core.database.entity.TransactionWithSplits
+import app.spendsense.core.domain.model.SourceType
 import kotlinx.coroutines.flow.Flow
+
+/** Which kinds of source have seen a transaction. */
+data class SourceTypeRow(val transactionId: Long, val type: SourceType)
 
 @Dao
 abstract class TransactionDao {
@@ -122,6 +126,21 @@ abstract class TransactionDao {
         fromMillis: Long,
         toMillis: Long,
     ): List<TransactionWithSplits>
+
+    /** Same amount in a time range, any direction or status: candidates for dedup and transfer pairing. */
+    @Transaction
+    @Query(
+        "SELECT * FROM transactions WHERE amount_minor = :amountMinor AND currency = :currency " +
+            "AND occurred_at BETWEEN :fromMillis AND :toMillis",
+    )
+    abstract suspend fun findByAmountBetween(amountMinor: Long, currency: String, fromMillis: Long, toMillis: Long): List<TransactionWithSplits>
+
+    @Query("SELECT transaction_id AS transactionId, type FROM transaction_sources WHERE transaction_id IN (:ids)")
+    abstract suspend fun sourceTypesFor(ids: List<Long>): List<SourceTypeRow>
+
+    @Transaction
+    @Query("SELECT * FROM transactions WHERE type = 'EXPENSE' AND occurred_at BETWEEN :fromMillis AND :toMillis")
+    abstract suspend fun expensesBetween(fromMillis: Long, toMillis: Long): List<TransactionWithSplits>
 
     @Transaction
     @Query("SELECT * FROM transactions WHERE reference_number = :referenceNumber")

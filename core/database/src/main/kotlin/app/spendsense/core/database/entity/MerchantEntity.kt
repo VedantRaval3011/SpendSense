@@ -91,3 +91,16 @@ fun MerchantRuleEntity.asExternalModel() = MerchantRule(
     confirmations = confirmations,
     isEnabled = isEnabled,
 )
+
+fun MerchantRule.asEntity(createdAt: Long, updatedAt: Long) = MerchantRuleEntity(
+    id = id,
+    matchType = matchType,
+    pattern = pattern,
+    categoryId = categoryId,
+    subcategoryId = subcategoryId,
+    origin = origin,
+    confirmations = confirmations,
+    isEnabled = isEnabled,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)

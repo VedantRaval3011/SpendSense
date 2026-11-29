@@ -18,6 +18,9 @@ abstract class ReviewDao {
     @Query("SELECT COUNT(*) FROM detection_reviews WHERE resolution IS NULL")
     abstract fun observeOpenCount(): Flow<Int>
 
+    @Query("SELECT * FROM detection_reviews WHERE id = :id")
+    abstract suspend fun byId(id: Long): DetectionReviewEntity?
+
     @Query("SELECT * FROM detection_reviews WHERE transaction_id = :transactionId")
     abstract suspend fun forTransaction(transactionId: Long): DetectionReviewEntity?
 

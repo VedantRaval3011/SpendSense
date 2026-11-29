@@ -134,9 +134,9 @@ sealed interface RuleChange {
 }
 
 /**
- * Learns from the user: each time they put a merchant in a category, the LEARNED rule for that
- * merchant → category gains a confirmation, and it starts deciding after [LEARN_AFTER]. Learned
- * rules pointing the same merchant elsewhere are reset to zero, so the user's latest repeated
+ * Learns from the user: each merchant has at most one LEARNED rule. Putting the merchant in the
+ * same category again adds a confirmation; the rule starts deciding after [LEARN_AFTER]. Choosing
+ * a different category moves the rule there and restarts the count, so the user's latest repeated
  * choice wins rather than an old habit.
  */
 object LearningPolicy {
@@ -149,13 +149,9 @@ object LearningPolicy {
         if (forMerchant.any { it.isEnabled && it.origin in setOf(MerchantRuleOrigin.USER_EXPLICIT, MerchantRuleOrigin.MERCHANT_PREFERENCE) }) {
             return emptyList()
         }
-        val learned = forMerchant.filter { it.origin == MerchantRuleOrigin.LEARNED }
-        val same = learned.firstOrNull { it.categoryId == categoryId && it.subcategoryId == subcategoryId }
-        val resets = learned.filter { it !== same && it.confirmations > 0 }.map { RuleChange.Update(it.copy(confirmations = 0)) }
-        val change = if (same != null) {
-            RuleChange.Update(same.copy(confirmations = same.confirmations + 1, isEnabled = true))
-        } else {
-            RuleChange.Create(
+        val learned = forMerchant.firstOrNull { it.origin == MerchantRuleOrigin.LEARNED }
+        val change = when {
+            learned == null -> RuleChange.Create(
                 MerchantRule(
                     id = 0,
                     matchType = RuleMatchType.MERCHANT_EQUALS,
@@ -166,7 +162,10 @@ object LearningPolicy {
                     confirmations = 1,
                 ),
             )
+            learned.categoryId == categoryId && learned.subcategoryId == subcategoryId ->
+                RuleChange.Update(learned.copy(confirmations = learned.confirmations + 1, isEnabled = true))
+            else -> RuleChange.Update(learned.copy(categoryId = categoryId, subcategoryId = subcategoryId, confirmations = 1, isEnabled = true))
         }
-        return resets + change
+        return listOf(change)
     }
 }

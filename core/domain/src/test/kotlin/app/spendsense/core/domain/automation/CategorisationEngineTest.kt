@@ -96,9 +96,10 @@ class CategorisationEngineTest {
         val second = LearningPolicy.onUserCategorised("swiggy", 5, null, listOf(created.copy(id = 1)))
         assertEquals(2, (second.single() as RuleChange.Update).rule.confirmations)
 
-        val switched = LearningPolicy.onUserCategorised("swiggy", 2, null, listOf(created.copy(id = 1, confirmations = 4)))
-        assertEquals(0, (switched[0] as RuleChange.Update).rule.confirmations, "old habit reset")
-        assertEquals(2L, (switched[1] as RuleChange.Create).rule.categoryId)
+        val switched = LearningPolicy.onUserCategorised("swiggy", 2, null, listOf(created.copy(id = 1, confirmations = 4))).single()
+        val moved = (switched as RuleChange.Update).rule
+        assertEquals(1L to 2L, moved.id to moved.categoryId, "the one learned rule moves to the new category")
+        assertEquals(1, moved.confirmations, "and its count restarts")
 
         assertEquals(emptyList(), LearningPolicy.onUserCategorised("swiggy", 2, null, listOf(rule(MerchantRuleOrigin.MERCHANT_PREFERENCE, "swiggy", 5))))
         assertEquals(emptyList(), LearningPolicy.onUserCategorised(null, 2, null, emptyList()))

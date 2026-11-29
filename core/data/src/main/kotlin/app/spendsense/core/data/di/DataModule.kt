@@ -3,9 +3,13 @@ package app.spendsense.core.data.di
 import app.spendsense.core.data.repository.DataStoreUserPreferencesRepository
 import app.spendsense.core.data.repository.RoomAccountRepository
 import app.spendsense.core.data.repository.RoomCategoryRepository
+import app.spendsense.core.data.repository.RoomMerchantRepository
+import app.spendsense.core.data.repository.RoomReviewRepository
 import app.spendsense.core.data.repository.RoomTransactionRepository
 import app.spendsense.core.domain.repository.AccountRepository
 import app.spendsense.core.domain.repository.CategoryRepository
+import app.spendsense.core.domain.repository.MerchantRepository
+import app.spendsense.core.domain.repository.ReviewRepository
 import app.spendsense.core.domain.repository.TransactionRepository
 import app.spendsense.core.domain.repository.UserPreferencesRepository
 import dagger.Binds
@@ -29,6 +33,12 @@ internal abstract class DataModule {
 
     @Binds
     abstract fun bindsTransactionRepository(impl: RoomTransactionRepository): TransactionRepository
+
+    @Binds
+    abstract fun bindsMerchantRepository(impl: RoomMerchantRepository): MerchantRepository
+
+    @Binds
+    abstract fun bindsReviewRepository(impl: RoomReviewRepository): ReviewRepository
 
     @Binds
     abstract fun bindsUserPreferencesRepository(impl: DataStoreUserPreferencesRepository): UserPreferencesRepository
