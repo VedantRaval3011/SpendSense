@@ -26,7 +26,7 @@ class NotificationParser {
         val received = receivedFrom.find(text)
         val (side, name) = when {
             // "Ravi paid ₹1 to you": the user was paid. Checked first: it also looks like "paid … to".
-            ToYou.matches(text) -> Side.CREDIT to ToYou.payer(text)
+            ToYou.matches(text) -> Side.CREDIT to (ToYou.payer(text) ?: titleAsPayer(message))
             paid != null && (received == null || paid.range.first < received.range.first) -> Side.DEBIT to paid.groupValues[1]
             received != null -> Side.CREDIT to received.groupValues[1]
             else -> (DirectionDetector.detect(text) ?: return ParseResult.Ignored(IgnoreReason.NO_DIRECTION)) to null
@@ -57,6 +57,19 @@ class NotificationParser {
                 maskedExcerpt = Privacy.maskedExcerpt(text, amount.text),
             ),
         )
+    }
+
+    /**
+     * PhonePe style: the title is the payer ("Ravi Kumar") and the text is just "sent ₹1 to you."
+     * Used only when the text starts with the verb and the title looks like a name.
+     */
+    private fun titleAsPayer(message: NotificationMessage): String? {
+        val title = message.title?.trim()?.trimEnd('.', '!', ':') ?: return null
+        val text = message.text?.trim().orEmpty()
+        if (!Regex("""(?i)^(?:has\s+)?(?:sent|paid|transferred|gave)\b""").containsMatchIn(text)) return null
+        val looksLikeName = title.length in 2..40 && title.any(Char::isLetter) && title.none { it.isDigit() || it == '₹' } &&
+            !Regex("""(?i)\b(payment|received|money|credited|successful|transaction|alert|upi|you)\b""").containsMatchIn(title)
+        return title.takeIf { looksLikeName }
     }
 
     companion object {

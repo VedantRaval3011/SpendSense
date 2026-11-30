@@ -100,4 +100,21 @@ class NotificationParserTest {
         assertEquals(Direction.DEBIT, e.direction)
         assertEquals("Swiggy", e.counterparty)
     }
+
+    /** PhonePe, as on the user's phone (name changed): payer in the title, "sent ₹1 to you." as the text. */
+    @Test
+    fun phonePePayerInTheTitle() {
+        val d = parse("com.phonepe.app", "Ravikaka", "sent ₹1 to you.")
+        assertEquals(Direction.CREDIT, d.direction)
+        assertEquals(DetectionKind.TRANSFER_IN, d.kind)
+        assertEquals(100L, d.amount.minorUnits)
+        assertEquals("Ravikaka", d.counterparty)
+    }
+
+    @Test
+    fun aGenericTitleIsNotTakenForAName() {
+        val d = parse("com.phonepe.app", "Payment received", "sent ₹1 to you.")
+        assertEquals(Direction.CREDIT, d.direction)
+        assertEquals(null, d.counterparty)
+    }
 }
