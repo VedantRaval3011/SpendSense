@@ -156,6 +156,12 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override suspend fun setDefaultAccount(accountId: Long?) {
         state.value = state.value.copy(defaultAccountId = accountId)
     }
+    override suspend fun setNotificationCaptureEnabled(enabled: Boolean) {
+        state.value = state.value.copy(notificationCaptureEnabled = enabled)
+    }
+    override suspend fun setSmsCaptureEnabled(enabled: Boolean) {
+        state.value = state.value.copy(smsCaptureEnabled = enabled)
+    }
 }
 
 class FakeMerchantRepository : MerchantRepository {

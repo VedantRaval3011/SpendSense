@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "app.spendsense"
-        versionCode = 9
-        versionName = "0.8.1"
+        versionCode = 10
+        versionName = "0.9.0"
     }
 
     signingConfigs {
@@ -21,6 +21,20 @@ android {
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+        }
+    }
+
+    // full: sideloaded, can read bank SMS (and notifications).
+    // play: for Google Play, notifications and statements only; no SMS permission or code.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("full") {
+            dimension = "distribution"
+        }
+        create("play") {
+            dimension = "distribution"
+            applicationIdSuffix = ".play"
+            versionNameSuffix = "-play"
         }
     }
 
@@ -44,6 +58,7 @@ android {
 dependencies {
     implementation(projects.core.domain)
     implementation(projects.core.data)
+    implementation(projects.core.parser)
     implementation(projects.core.ui)
     implementation(projects.feature.accounts)
     implementation(projects.feature.analytics)

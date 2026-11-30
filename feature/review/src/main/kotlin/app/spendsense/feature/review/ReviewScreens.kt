@@ -1,6 +1,5 @@
 package app.spendsense.feature.review
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,10 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -30,10 +26,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -60,7 +54,7 @@ import app.spendsense.core.ui.theme.FinanceColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BackScaffold(
+internal fun BackScaffold(
     title: String,
     onBack: () -> Unit,
     snackbar: SnackbarHostState? = null,
@@ -76,44 +70,6 @@ private fun BackScaffold(
         snackbarHost = { snackbar?.let { SnackbarHost(it) } },
         content = content,
     )
-}
-
-/** Settings → Automation. */
-@Composable
-fun AutomationScreen(
-    onBack: () -> Unit,
-    onOpenQueue: () -> Unit,
-    onTryMessage: () -> Unit,
-    viewModel: AutomationViewModel = hiltViewModel(),
-) {
-    val pendingCount by viewModel.pendingCount.collectAsStateWithLifecycle()
-    BackScaffold("Automation", onBack) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            ListItem(
-                modifier = Modifier.clickable(onClick = onOpenQueue),
-                leadingContent = { Icon(Icons.Filled.CheckCircle, contentDescription = null) },
-                headlineContent = { Text("Review queue") },
-                supportingContent = { Text(if (pendingCount == 0) "Nothing waiting" else "$pendingCount waiting for you") },
-            )
-            ListItem(
-                modifier = Modifier.clickable(onClick = onTryMessage),
-                leadingContent = { Icon(Icons.Filled.Build, contentDescription = null) },
-                headlineContent = { Text("Add from a bank SMS") },
-                supportingContent = { Text("Paste a message to add it, and see what SpendSense reads from it") },
-            )
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            ListItem(
-                leadingContent = { Icon(Icons.Filled.Info, contentDescription = null) },
-                headlineContent = { Text("Automatic reading") },
-                supportingContent = {
-                    Text(
-                        "Reading bank SMS and payment-app notifications automatically arrives in the next step. " +
-                            "It will ask for permission first and works only on this phone.",
-                    )
-                },
-            )
-        }
-    }
 }
 
 @Composable

@@ -48,6 +48,28 @@ expressions, each covered by a sample message in `SmsParserTest` / `Notification
 - **Notifications** are read only from an allowlist of UPI apps (Google Pay, PhonePe, Paytm,
   BHIM, Amazon Pay, CRED, MobiKwik).
 
+## Automatic capture
+
+Two builds (`distribution` flavour): **full**, sideloaded, may read bank SMS; **play**, for Google
+Play, has no SMS permission or SMS code at all (`SmsInbox` is bound only in `src/full`, injected as
+`Optional`). CI checks the merged permissions of both: never INTERNET, ACCESS_NETWORK_STATE or
+SEND_SMS; no READ_SMS/RECEIVE_SMS in play; RECEIVE_SMS present in full.
+
+Every captured message goes through `CaptureProcessor` (`:core:parser`, unit-tested on the JVM):
+it checks the user's switch for that source (both off by default), parses, and runs the pipeline
+under a mutex, so an SMS and the UPI app's notification for one payment arriving together become
+one transaction with two sources.
+
+- `PaymentNotificationListener` (both builds): needs notification access. Returns immediately for
+  any package outside `NotificationParser.APPS` without reading the notification; skips group
+  summaries and ongoing notifications.
+- `BankSmsReceiver` (full): `SMS_RECEIVED`, multi-part messages joined, personal numbers dropped
+  before their text is read. Work continues past `onReceive` with `goAsync()` in an app scope.
+- `AndroidSmsInbox` (full): reads sender, text and date for a user-requested scan of the last
+  30/90/180 days. Re-scanning is safe: fingerprints make every message count once.
+- Settings → Automation shows a plain-language disclosure before asking for notification access
+  or SMS permission, and explains Android 13+ "restricted settings" for sideloaded apps.
+
 ## Statement import
 
 `SpreadsheetReader` recognises the file from its bytes, not its name: CSV/TSV text, legacy Excel

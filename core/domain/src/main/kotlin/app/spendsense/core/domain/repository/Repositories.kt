@@ -131,10 +131,16 @@ data class UserPreferences(
     val appLockEnabled: Boolean = false,
     /** Account preselected in the Add Expense / Add Income forms. */
     val defaultAccountId: Long? = null,
+    /** Read payment confirmations from allowlisted UPI apps. Off until the user turns it on. */
+    val notificationCaptureEnabled: Boolean = false,
+    /** Read bank SMS (full build only). Off until the user turns it on and grants permission. */
+    val smsCaptureEnabled: Boolean = false,
 )
 
 interface UserPreferencesRepository {
     val preferences: Flow<UserPreferences>
     suspend fun setAppLockEnabled(enabled: Boolean)
     suspend fun setDefaultAccount(accountId: Long?)
+    suspend fun setNotificationCaptureEnabled(enabled: Boolean)
+    suspend fun setSmsCaptureEnabled(enabled: Boolean)
 }

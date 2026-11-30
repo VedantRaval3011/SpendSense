@@ -35,37 +35,51 @@ jobs:
         run: ./gradlew test --continue --stacktrace
 
       - name: Lint
-        run: ./gradlew :app:lintDebug --stacktrace
+        run: ./gradlew :app:lintFullDebug :app:lintPlayDebug --stacktrace
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Build debug APKs
+        run: ./gradlew :app:assembleFullDebug :app:assemblePlayDebug --stacktrace
 
-      # Privacy gate: the initial release must have no network access, and no SMS access
-      # until the capture module ships. Fails the build if a forbidden permission appears.
+      # Privacy gates. Both builds: never network access, never sending SMS.
+      # Play build: no SMS access at all. Full build: may read SMS (and must, or capture is broken).
       - name: Verify APK permissions
         run: |
-          APK=app/build/outputs/apk/debug/app-debug.apk
           AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          "$AAPT2" dump permissions "$APK" | tee permissions.txt
-          if grep -E "android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|READ_SMS|RECEIVE_SMS|SEND_SMS)" permissions.txt; then
-            echo "::error::Forbidden permission found in the APK"
-            exit 1
+          FULL=app/build/outputs/apk/full/debug/app-full-debug.apk
+          PLAY=app/build/outputs/apk/play/debug/app-play-debug.apk
+          "$AAPT2" dump permissions "$FULL" | tee permissions-full.txt
+          "$AAPT2" dump permissions "$PLAY" | tee permissions-play.txt
+          fail=0
+          if grep -E "android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|SEND_SMS)" permissions-full.txt permissions-play.txt; then
+            echo "::error::Network or SMS-sending permission found"; fail=1
           fi
+          if grep -E "android\.permission\.(READ_SMS|RECEIVE_SMS)" permissions-play.txt; then
+            echo "::error::The Play build must not request SMS permissions"; fail=1
+          fi
+          if ! grep -q "android.permission.RECEIVE_SMS" permissions-full.txt; then
+            echo "::error::The full build is missing RECEIVE_SMS"; fail=1
+          fi
+          exit $fail
 
-      - name: Name the APK
+      - name: Name the APKs
         id: apk
         run: |
           VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          NAME="SpendSense-${VERSION}-build${{ github.run_number }}-debug.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$NAME"
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          FULL="SpendSense-${VERSION}-build${{ github.run_number }}-full-debug.apk"
+          PLAY="SpendSense-${VERSION}-build${{ github.run_number }}-play-debug.apk"
+          cp app/build/outputs/apk/full/debug/app-full-debug.apk "$FULL"
+          cp app/build/outputs/apk/play/debug/app-play-debug.apk "$PLAY"
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
+          echo "play=$PLAY" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: spendsense-debug-apk
-          path: ${{ steps.apk.outputs.name }}
+          name: spendsense-debug-apks
+          path: |
+            ${{ steps.apk.outputs.full }}
+            ${{ steps.apk.outputs.play }}
           retention-days: 30
 
       - name: Upload Room schemas
@@ -90,7 +104,7 @@ jobs:
           path: |
             **/build/reports/tests/
             **/build/test-results/
-            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-*.html
           if-no-files-found: ignore
 
       # Each green build on main becomes a pre-release, so the APK can be downloaded
@@ -104,9 +118,11 @@ jobs:
           prerelease: true
           target_commitish: ${{ github.sha }}
           files: |
-            ${{ steps.apk.outputs.name }}
+            ${{ steps.apk.outputs.full }}
+            ${{ steps.apk.outputs.play }}
             release-extra/*.json
           body: |
             Debug test build from commit ${{ github.sha }}.
             Install on your phone: open this page in the phone's browser, download the APK and allow installs from the browser.
+            "full" reads bank SMS and is the one to install; "play" is the Google Play variant without SMS access.
             Builds are signed with the shared debug key, so each one installs over the previous one and keeps your data.

@@ -36,11 +36,21 @@ internal class DataStoreUserPreferencesRepository internal constructor(
             currencyCode = prefs[CURRENCY] ?: UserPreferences().currencyCode,
             appLockEnabled = prefs[APP_LOCK] ?: false,
             defaultAccountId = prefs[DEFAULT_ACCOUNT],
+            notificationCaptureEnabled = prefs[CAPTURE_NOTIFICATIONS] ?: false,
+            smsCaptureEnabled = prefs[CAPTURE_SMS] ?: false,
         )
     }
 
     override suspend fun setAppLockEnabled(enabled: Boolean) {
         store.edit { it[APP_LOCK] = enabled }
+    }
+
+    override suspend fun setNotificationCaptureEnabled(enabled: Boolean) {
+        store.edit { it[CAPTURE_NOTIFICATIONS] = enabled }
+    }
+
+    override suspend fun setSmsCaptureEnabled(enabled: Boolean) {
+        store.edit { it[CAPTURE_SMS] = enabled }
     }
 
     override suspend fun setDefaultAccount(accountId: Long?) {
@@ -51,5 +61,7 @@ internal class DataStoreUserPreferencesRepository internal constructor(
         val CURRENCY = stringPreferencesKey("currency_code")
         val APP_LOCK = booleanPreferencesKey("app_lock_enabled")
         val DEFAULT_ACCOUNT = longPreferencesKey("default_account_id")
+        val CAPTURE_NOTIFICATIONS = booleanPreferencesKey("capture_notifications")
+        val CAPTURE_SMS = booleanPreferencesKey("capture_sms")
     }
 }
