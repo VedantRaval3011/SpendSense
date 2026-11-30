@@ -10,6 +10,7 @@ import app.spendsense.core.data.repository.RoomReviewRepository
 import app.spendsense.core.data.repository.RoomTransactionRepository
 import app.spendsense.core.database.SpendSenseDatabase
 import app.spendsense.core.database.applySpendSenseConfig
+import app.spendsense.core.testing.FakeUserPreferencesRepository
 import app.spendsense.core.domain.automation.Detection
 import app.spendsense.core.domain.automation.DetectionKind
 import app.spendsense.core.domain.model.Account
