@@ -1,10 +1,10 @@
 package app.spendsense.core.data
 
 import android.content.Context
+import app.spendsense.core.database.DatabaseCloser
 import app.spendsense.core.database.SpendSenseDatabase
 import app.spendsense.core.domain.repository.DataEraser
 import app.spendsense.core.security.PassphraseStore
-import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,12 +20,12 @@ import javax.inject.Singleton
 @Singleton
 internal class AndroidDataEraser @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val database: Lazy<SpendSenseDatabase>,
+    private val database: DatabaseCloser,
     private val passphrases: PassphraseStore,
 ) : DataEraser {
 
     override suspend fun eraseEverything() = withContext(Dispatchers.IO) {
-        runCatching { database.get().close() }
+        database.close()
         context.deleteDatabase(SpendSenseDatabase.NAME)
         passphrases.destroy()
         File(context.filesDir, "datastore").deleteRecursively()

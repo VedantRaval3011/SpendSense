@@ -9,7 +9,7 @@ class SettingsEntriesTest {
     @Test
     fun listsEverySectionFromTheSpecInOrder() {
         assertEquals(
-            listOf("Accounts", "Categories", "Automation", "Import / export", "Security", "Preferences", "Backup"),
+            listOf("Accounts", "Categories", "Automation", "Import / export", "Security & privacy", "Preferences", "Backup"),
             defaultSettingsEntries().map { it.title },
         )
     }
