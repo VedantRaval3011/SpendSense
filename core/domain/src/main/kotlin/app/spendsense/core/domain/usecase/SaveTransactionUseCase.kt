@@ -61,8 +61,13 @@ class SaveTransactionUseCase @Inject constructor(
         if (chosen != null && changedByUser && toSave.splits.isEmpty()) {
             learn(toSave.merchantName, chosen, toSave.subcategoryId)
         }
+        // Editing a detected transaction is a decision about its payee: remember it for next time.
+        if (existing != null && toSave.primarySource != SourceType.MANUAL) learn.rememberPayee(toSave)
         return result
     }
+
+    /** A detected transaction the user confirmed as it was. */
+    suspend fun rememberDecision(txn: Transaction) = learn.rememberPayee(txn)
 
     private fun prepareNew(draft: Transaction): Transaction = draft.copy(
         id = 0,

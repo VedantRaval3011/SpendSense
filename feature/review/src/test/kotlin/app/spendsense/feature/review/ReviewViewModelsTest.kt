@@ -6,6 +6,7 @@ import app.spendsense.core.domain.model.ReviewResolution
 import app.spendsense.core.domain.model.TransactionStatus
 import app.spendsense.core.domain.model.TransactionType
 import app.spendsense.core.domain.usecase.LearnFromUserCategoryUseCase
+import app.spendsense.core.domain.usecase.ObserveAutoApprovedUseCase
 import app.spendsense.core.domain.usecase.ObserveReviewQueueUseCase
 import app.spendsense.core.domain.usecase.ProcessDetectionUseCase
 import app.spendsense.core.domain.usecase.ResolveReviewUseCase
@@ -15,6 +16,7 @@ import app.spendsense.core.testing.FakeCategoryRepository
 import app.spendsense.core.testing.FakeMerchantRepository
 import app.spendsense.core.testing.FakeReviewRepository
 import app.spendsense.core.testing.FakeTransactionRepository
+import app.spendsense.core.testing.FakeUserPreferencesRepository
 import app.spendsense.core.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -46,7 +48,7 @@ class ReviewViewModelsTest {
     private val categories = FakeCategoryRepository()
     private val merchants = FakeMerchantRepository()
     private val reviews = FakeReviewRepository(transactions)
-    private val process = ProcessDetectionUseCase(transactions, accounts, categories, merchants, reviews, clock, ist)
+    private val process = ProcessDetectionUseCase(transactions, accounts, categories, merchants, reviews, clock, ist, FakeUserPreferencesRepository())
     private val resolve = ResolveReviewUseCase(reviews, transactions, SaveTransactionUseCase(transactions, accounts, categories, LearnFromUserCategoryUseCase(merchants)))
 
     // The user's Bank of Baroda format, with made-up numbers.
@@ -54,7 +56,9 @@ class ReviewViewModelsTest {
         "AvlBal:Rs52000.50(2026:11:20 18:05:10). Not you? Call 18000000/5000-BOB"
 
     private fun tryVm() = TryMessageViewModel(process, clock, ist)
-    private fun queueVm() = ReviewQueueViewModel(ObserveReviewQueueUseCase(reviews, transactions), accounts, categories, resolve, ist)
+    private fun queueVm() = ReviewQueueViewModel(
+        ObserveReviewQueueUseCase(reviews, transactions), ObserveAutoApprovedUseCase(reviews, transactions, clock), accounts, categories, resolve, ist,
+    )
 
     private suspend fun TestScope.cards(vm: ReviewQueueViewModel): List<ReviewCard> {
         backgroundScope.launch { vm.uiState.collect {} }

@@ -10,6 +10,7 @@ import app.spendsense.core.domain.repository.ReviewRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.Clock
+import java.time.Instant
 import javax.inject.Inject
 
 internal class RoomReviewRepository @Inject constructor(
@@ -20,6 +21,9 @@ internal class RoomReviewRepository @Inject constructor(
     override fun observeOpen(): Flow<List<DetectionReview>> = dao.observeOpen().map { rows -> rows.map { it.asExternalModel() } }
 
     override fun observeOpenCount(): Flow<Int> = dao.observeOpenCount()
+
+    override fun observeResolvedSince(resolution: ReviewResolution, since: Instant): Flow<List<DetectionReview>> =
+        dao.observeResolvedSince(resolution.name, since.toEpochMilli()).map { rows -> rows.map { it.asExternalModel() } }
 
     override suspend fun forTransaction(transactionId: Long): DetectionReview? = dao.forTransaction(transactionId)?.asExternalModel()
 

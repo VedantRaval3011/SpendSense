@@ -8,6 +8,7 @@ import app.spendsense.core.domain.model.ReviewReason
 import app.spendsense.core.domain.model.TransactionType
 import app.spendsense.core.domain.repository.AccountRepository
 import app.spendsense.core.domain.repository.CategoryRepository
+import app.spendsense.core.domain.usecase.ObserveAutoApprovedUseCase
 import app.spendsense.core.domain.usecase.ObserveReviewQueueUseCase
 import app.spendsense.core.domain.usecase.ResolveReviewUseCase
 import app.spendsense.core.domain.usecase.ReviewActionResult
@@ -52,6 +53,8 @@ data class QuickChoice(val type: TransactionType, val label: String)
 data class ReviewQueueUiState(
     val loading: Boolean = true,
     val cards: List<ReviewCard> = emptyList(),
+    /** Approved by the app in the last 7 days, newest first. */
+    val autoApproved: List<ReviewCard> = emptyList(),
     /** One-line feedback after an action ("Confirmed", "Choose the account first"). */
     val message: String? = null,
     /** Set when an action needs the full editor; the screen opens it and calls [ReviewQueueViewModel.editorOpened]. */
@@ -62,6 +65,7 @@ data class ReviewQueueUiState(
 @HiltViewModel
 class ReviewQueueViewModel @Inject constructor(
     queue: ObserveReviewQueueUseCase,
+    autoApproved: ObserveAutoApprovedUseCase,
     accounts: AccountRepository,
     categories: CategoryRepository,
     private val resolve: ResolveReviewUseCase,
@@ -72,15 +76,17 @@ class ReviewQueueViewModel @Inject constructor(
 
     val uiState: StateFlow<ReviewQueueUiState> = combine(
         queue(),
+        autoApproved(),
         accounts.observeAccounts(includeArchived = true),
         categories.observeAllCategories(),
         local,
-    ) { items, accountList, categoryList, state ->
+    ) { items, approved, accountList, categoryList, state ->
         val accountById = accountList.associateBy(Account::id)
-        val categoryById = categoryList.associateBy { it.id }
+        val names = categoryList.associate { it.id to it.name }
         state.copy(
             loading = false,
-            cards = items.map { card(it, accountById, categoryById.mapValues { (_, c) -> c.name }) },
+            cards = items.map { card(it, accountById, names) },
+            autoApproved = approved.map { card(it, accountById, names) },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReviewQueueUiState())
 
@@ -94,6 +100,8 @@ class ReviewQueueViewModel @Inject constructor(
     fun reject(card: ReviewCard) = act(card, "Removed. That message won't be added again") { resolve.reject(card.reviewId) }
 
     fun markDuplicate(card: ReviewCard) = act(card, "Marked as already recorded") { resolve.markDuplicate(card.reviewId) }
+
+    fun rejectApproved(card: ReviewCard) = act(card, "Removed. That message won't be added again") { resolve.rejectApproved(card.transactionId) }
 
     fun messageShown() = local.update { it.copy(message = null) }
 

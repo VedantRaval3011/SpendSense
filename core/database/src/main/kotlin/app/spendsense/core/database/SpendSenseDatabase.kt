@@ -1,5 +1,6 @@
 package app.spendsense.core.database
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -19,6 +20,7 @@ import app.spendsense.core.database.entity.ImportHistoryEntity
 import app.spendsense.core.database.entity.MerchantAliasEntity
 import app.spendsense.core.database.entity.MerchantEntity
 import app.spendsense.core.database.entity.MerchantRuleEntity
+import app.spendsense.core.database.entity.PayeeMemoryEntity
 import app.spendsense.core.database.entity.RecurringRuleEntity
 import app.spendsense.core.database.entity.SubcategoryEntity
 import app.spendsense.core.database.entity.TransactionEntity
@@ -41,9 +43,13 @@ import app.spendsense.core.database.entity.TransactionSplitEntity
         BudgetEntity::class,
         FinancialGoalEntity::class,
         RecurringRuleEntity::class,
+        PayeeMemoryEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    // v2 adds payee_memory; Room generates the migration from the committed v1 and v2 schemas,
+    // so existing data is kept.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Converters::class)
 abstract class SpendSenseDatabase : RoomDatabase() {

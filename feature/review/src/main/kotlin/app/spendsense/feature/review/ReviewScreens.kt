@@ -97,7 +97,7 @@ fun ReviewQueueScreen(
             state.loading -> Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator()
             }
-            state.cards.isEmpty() -> Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center) {
+            state.cards.isEmpty() && state.autoApproved.isEmpty() -> Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center) {
                 EmptyState(
                     title = "All caught up",
                     message = "Detected transactions SpendSense isn't sure about wait here. They're not counted in your totals until you confirm them.",
@@ -109,7 +109,7 @@ fun ReviewQueueScreen(
             ) {
                 item {
                     Text(
-                        "${state.cards.size} waiting · not counted until confirmed",
+                        if (state.cards.isEmpty()) "All caught up" else "${state.cards.size} waiting · not counted until confirmed",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -125,6 +125,50 @@ fun ReviewQueueScreen(
                         onDuplicate = { viewModel.markDuplicate(card) },
                     )
                 }
+                if (state.autoApproved.isNotEmpty()) {
+                    item {
+                        Text(
+                            "Approved automatically · last 7 days",
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
+                    items(state.autoApproved, key = { "auto-${it.transactionId}" }) { card ->
+                        ApprovedRow(card, onEdit = { onEdit(card.transactionId) }, onReject = { viewModel.rejectApproved(card) })
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Something the app approved under the user's setting: what it became, why it was uncertain, and a way back. */
+@Composable
+private fun ApprovedRow(card: ReviewCard, onEdit: () -> Unit, onReject: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(card.title, style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        listOfNotNull(card.typeText, card.categoryName, card.whenText).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    MoneyFormat.format(if (card.isMoneyOut) -card.amountMinor else card.amountMinor, showPlus = !card.isMoneyOut),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+            }
+            Text(
+                "Was unsure: " + card.reasons.joinToString(", ").lowercase(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row {
+                TextButton(onClick = onEdit) { Text("Edit") }
+                TextButton(onClick = onReject) { Text("Not a transaction") }
             }
         }
     }

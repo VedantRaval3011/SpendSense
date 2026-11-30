@@ -48,6 +48,28 @@ expressions, each covered by a sample message in `SmsParserTest` / `Notification
 - **Notifications** are read only from an allowlist of UPI apps (Google Pay, PhonePe, Paytm,
   BHIM, Amazon Pay, CRED, MobiKwik).
 
+## Remembered payees and automatic approval
+
+Every time the user settles a detected transaction (confirms it, answers "what was this?", or
+edits it), `LearnFromUserCategoryUseCase.rememberPayee` stores a `PayeeMemory` for its merchant
+and direction: the kind chosen, the category, the name the user gave the payee, and how many times
+in a row that kind was chosen (a different choice replaces it and starts the count again).
+The next detection from the same payee in the same direction gets all of it filled in by
+`ProcessDetectionUseCase` (category source `MERCHANT_PREFERENCE`), unless the message names one of
+the user's own accounts, in which case it is a transfer whatever was remembered.
+
+Approval is the user's choice (`ApprovalMode`, off by default):
+- **OFF** – remembered choices are filled in; uncertain detections still wait for one tap.
+- **REMEMBERED** – detections from payees the user has decided for are confirmed.
+- **EVERYTHING_SAFE** – also new payees.
+
+`ApprovalPolicy` never approves a possible duplicate, conflicting sources, or an unknown account or
+kind. Anything approved this way keeps a review row resolved `AUTO_APPROVED` (with its original
+reasons, excerpt deleted), listed in Review for 7 days with Edit and "Not a transaction".
+"Remembered payees" lists every memory and can forget one. Stored in `payee_memory` (schema v2,
+Room auto-migration from v1, covered by `MigrationTest`, which builds a v1 database from the
+committed schema and opens it with the current code).
+
 ## App lock, export and erasing
 
 - **App lock** (`AppLockController` in `:app`, rules in `AppLockPolicy`, `:core:domain`): locks on

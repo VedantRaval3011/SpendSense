@@ -14,6 +14,7 @@ import app.spendsense.core.testing.FakeImportRepository
 import app.spendsense.core.testing.FakeMerchantRepository
 import app.spendsense.core.testing.FakeReviewRepository
 import app.spendsense.core.testing.FakeTransactionRepository
+import app.spendsense.core.testing.FakeUserPreferencesRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.time.Clock
@@ -32,7 +33,7 @@ class ImportFlowTest {
     private val accounts = FakeAccountRepository(listOf(hdfc), transactions)
     private val reviews = FakeReviewRepository(transactions)
     private val imports = FakeImportRepository()
-    private val process = ProcessDetectionUseCase(transactions, accounts, FakeCategoryRepository(), FakeMerchantRepository(), reviews, clock, ist)
+    private val process = ProcessDetectionUseCase(transactions, accounts, FakeCategoryRepository(), FakeMerchantRepository(), reviews, clock, ist, FakeUserPreferencesRepository())
     private val importUseCase = ImportDetectionsUseCase(process, imports, clock)
     private val parser = StatementParser(ist)
 

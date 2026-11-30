@@ -68,7 +68,7 @@ class AutomationIntegrationTest {
         transactions = RoomTransactionRepository(db.transactionDao(), clock)
         merchants = RoomMerchantRepository(db.merchantDao(), clock)
         reviews = RoomReviewRepository(db.reviewDao(), clock)
-        process = ProcessDetectionUseCase(transactions, accounts, categories, merchants, reviews, clock, ist)
+        process = ProcessDetectionUseCase(transactions, accounts, categories, merchants, reviews, clock, ist, FakeUserPreferencesRepository())
         bankId = accounts.insert(Account(0, "HDFC Savings", AccountType.SAVINGS, institution = "HDFC Bank", lastFourDigits = "1234"))
         sbiId = accounts.insert(Account(0, "SBI Savings", AccountType.SAVINGS, institution = "SBI", lastFourDigits = "5555"))
     }

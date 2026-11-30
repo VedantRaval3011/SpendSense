@@ -171,6 +171,9 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override suspend fun setBlockScreenshots(enabled: Boolean) {
         state.value = state.value.copy(blockScreenshots = enabled)
     }
+    override suspend fun setApprovalMode(mode: app.spendsense.core.domain.model.ApprovalMode) {
+        state.value = state.value.copy(approvalMode = mode)
+    }
 }
 
 class FakeMerchantRepository : MerchantRepository {
@@ -197,6 +200,19 @@ class FakeMerchantRepository : MerchantRepository {
     override suspend fun deleteRule(id: Long) {
         rules.value = rules.value - id
     }
+
+    val memories = MutableStateFlow<Map<Long, app.spendsense.core.domain.model.PayeeMemory>>(emptyMap())
+    override suspend fun payeeMemory(merchantId: Long, direction: app.spendsense.core.domain.model.Direction) =
+        memories.value.values.firstOrNull { it.merchantId == merchantId && it.direction == direction }
+    override suspend fun savePayeeMemory(memory: app.spendsense.core.domain.model.PayeeMemory) {
+        val existing = payeeMemory(memory.merchantId, memory.direction)
+        val id = existing?.id ?: nextId++
+        memories.value = memories.value + (id to memory.copy(id = id))
+    }
+    override fun observePayeeMemories(): Flow<List<app.spendsense.core.domain.model.PayeeMemory>> = memories.map { it.values.toList() }
+    override suspend fun forgetPayee(id: Long) {
+        memories.value = memories.value - id
+    }
 }
 
 class FakeReviewRepository(private val transactions: FakeTransactionRepository) : ReviewRepository {
@@ -213,6 +229,9 @@ class FakeReviewRepository(private val transactions: FakeTransactionRepository) 
         items.value = items.value + (id to review.copy(id = id))
         return id
     }
+    /** The fake has no clock for reviews: every closed review counts as recent. */
+    override fun observeResolvedSince(resolution: ReviewResolution, since: Instant): Flow<List<DetectionReview>> =
+        items.map { all -> all.values.filter { it.resolution == resolution }.sortedByDescending { it.id } }
     override suspend fun resolve(reviewId: Long, resolution: ReviewResolution, transactionStatus: app.spendsense.core.domain.model.TransactionStatus) {
         val review = items.value.getValue(reviewId)
         items.value = items.value + (reviewId to review.copy(resolution = resolution, resolvedAt = Instant.EPOCH, maskedExcerpt = null))

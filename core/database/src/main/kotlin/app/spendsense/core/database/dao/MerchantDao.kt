@@ -8,6 +8,7 @@ import androidx.room.Update
 import app.spendsense.core.database.entity.MerchantAliasEntity
 import app.spendsense.core.database.entity.MerchantEntity
 import app.spendsense.core.database.entity.MerchantRuleEntity
+import app.spendsense.core.database.entity.PayeeMemoryEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -45,4 +46,17 @@ interface MerchantDao {
 
     @Query("SELECT * FROM merchant_rules ORDER BY origin, pattern")
     fun observeRules(): Flow<List<MerchantRuleEntity>>
+
+    @Query("SELECT * FROM payee_memory WHERE merchant_id = :merchantId AND direction = :direction")
+    suspend fun payeeMemory(merchantId: Long, direction: String): PayeeMemoryEntity?
+
+    /** Replaces the row for the same merchant and direction (unique index). */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPayeeMemory(memory: PayeeMemoryEntity): Long
+
+    @Query("SELECT * FROM payee_memory ORDER BY last_confirmed_at DESC")
+    fun observePayeeMemories(): Flow<List<PayeeMemoryEntity>>
+
+    @Query("DELETE FROM payee_memory WHERE id = :id")
+    suspend fun deletePayeeMemory(id: Long)
 }

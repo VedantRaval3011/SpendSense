@@ -4,7 +4,9 @@ import app.spendsense.core.database.dao.MerchantDao
 import app.spendsense.core.database.entity.MerchantEntity
 import app.spendsense.core.database.entity.asEntity
 import app.spendsense.core.database.entity.asExternalModel
+import app.spendsense.core.domain.model.Direction
 import app.spendsense.core.domain.model.Merchant
+import app.spendsense.core.domain.model.PayeeMemory
 import app.spendsense.core.domain.model.MerchantRule
 import app.spendsense.core.domain.repository.MerchantRepository
 import kotlinx.coroutines.flow.Flow
@@ -38,4 +40,16 @@ internal class RoomMerchantRepository @Inject constructor(
     }
 
     override suspend fun deleteRule(id: Long) = dao.deleteRule(id)
+
+    override suspend fun payeeMemory(merchantId: Long, direction: Direction): PayeeMemory? =
+        dao.payeeMemory(merchantId, direction.name)?.asExternalModel()
+
+    override suspend fun savePayeeMemory(memory: PayeeMemory) {
+        val existing = dao.payeeMemory(memory.merchantId, memory.direction.name)
+        dao.upsertPayeeMemory(memory.copy(id = existing?.id ?: 0).asEntity())
+    }
+
+    override fun observePayeeMemories(): Flow<List<PayeeMemory>> = dao.observePayeeMemories().map { rows -> rows.map { it.asExternalModel() } }
+
+    override suspend fun forgetPayee(id: Long) = dao.deletePayeeMemory(id)
 }

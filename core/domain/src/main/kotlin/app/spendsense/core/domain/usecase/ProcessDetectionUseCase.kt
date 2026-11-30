@@ -36,6 +36,9 @@ import kotlinx.coroutines.flow.first
 import java.time.Clock
 import java.time.Duration
 import java.time.ZoneId
+import app.spendsense.core.domain.automation.ApprovalPolicy
+import app.spendsense.core.domain.automation.PayeeMemoryPolicy
+import app.spendsense.core.domain.repository.UserPreferencesRepository
 import javax.inject.Inject
 
 sealed interface ProcessOutcome {
@@ -65,6 +68,7 @@ class ProcessDetectionUseCase @Inject constructor(
     private val reviews: ReviewRepository,
     private val clock: Clock,
     private val zone: ZoneId,
+    private val preferences: UserPreferencesRepository,
 ) {
 
     suspend operator fun invoke(detection: Detection): ProcessOutcome {
@@ -102,12 +106,24 @@ class ProcessDetectionUseCase @Inject constructor(
 
         val merchantKey = detection.counterparty?.let(MerchantNormalizer::key)?.takeIf { it.isNotBlank() }
         val merchantId = merchantKey?.let { key -> merchants.findByKey(key)?.id ?: merchants.create(MerchantNormalizer.displayName(detection.counterparty!!), key) }
-        val merchantName = detection.counterparty?.let(MerchantNormalizer::displayName)?.takeIf { it.isNotBlank() }
+        // What the user decided for this payee last time: kind, category, name.
+        val memory = merchantId?.let { merchants.payeeMemory(it, classification.direction) }
+            ?.takeIf { PayeeMemoryPolicy.appliesTo(it, classification) }
+        val effective = if (memory != null) {
+            classification.copy(type = memory.type, reasons = classification.reasons - ReviewReason.UNKNOWN_TYPE)
+        } else {
+            classification
+        }
+        val merchantName = memory?.displayName
+            ?: detection.counterparty?.let(MerchantNormalizer::displayName)?.takeIf { it.isNotBlank() }
 
-        val kind = categoryKindFor(classification.type)
-        val category = kind?.let { categorise(merchantKey, detection.description, it) }
+        val kind = categoryKindFor(effective.type)
+        val rememberedCategory = memory?.categoryId?.takeIf { kind != null && categoryKindOf(it) == kind }?.let {
+            CategoryDecision(it, memory.subcategoryId, CategorySource.MERCHANT_PREFERENCE, Confidence(95))
+        }
+        val category = rememberedCategory ?: kind?.let { categorise(merchantKey, detection.description, it) }
 
-        val linked = if (classification.type == TransactionType.REFUND) {
+        val linked = if (effective.type == TransactionType.REFUND) {
             val since = detection.occurredAt.minus(Duration.ofDays(RefundLinker.LOOKBACK_DAYS))
             val expenses = transactions.expensesBetween(since, detection.occurredAt)
             val refunded = expenses.associate { it.id to transactionsRefundedSoFar(it.id) }
@@ -116,18 +132,24 @@ class ProcessDetectionUseCase @Inject constructor(
             null
         }
 
-        val outcome = ReviewPolicy.decide(
+        val base = ReviewPolicy.decide(
             parserConfidence = detection.confidence.value,
-            classification = classification,
+            classification = effective,
             categoryDecision = category,
             needsCategory = kind != null,
             possibleDuplicate = dedup is DedupDecision.Possible,
         )
+        val outcome = ApprovalPolicy.decide(
+            base = base,
+            remembered = memory != null,
+            categoryRemembered = rememberedCategory != null,
+            mode = preferences.preferences.first().approvalMode,
+        )
 
         val transaction = Transaction(
             id = 0,
-            type = classification.type,
-            direction = classification.direction,
+            type = effective.type,
+            direction = effective.direction,
             amount = detection.amount,
             occurredAt = detection.occurredAt,
             accountId = classification.accountId,
@@ -146,8 +168,8 @@ class ProcessDetectionUseCase @Inject constructor(
             primarySource = detection.source,
         )
         val id = transactions.insert(transaction, source)
-        if (outcome.reasons.isNotEmpty()) {
-            reviews.create(
+        if (outcome.reasons.isNotEmpty() || outcome.autoApproved) {
+            val reviewId = reviews.create(
                 DetectionReview(
                     id = 0,
                     transactionId = id,
@@ -157,6 +179,8 @@ class ProcessDetectionUseCase @Inject constructor(
                     createdAt = clock.instant(),
                 ),
             )
+            // Kept, closed, so the user can see what was approved for them and why it was uncertain.
+            if (outcome.autoApproved) reviews.resolve(reviewId, ReviewResolution.AUTO_APPROVED, TransactionStatus.CONFIRMED)
         }
         return ProcessOutcome.Created(id, outcome.status, outcome.reasons)
     }
@@ -221,6 +245,9 @@ class ProcessDetectionUseCase @Inject constructor(
         if (updated != existing) transactions.update(updated)
     }
 
+    private suspend fun categoryKindOf(categoryId: Long): CategoryKind? =
+        categories.observeAllCategories().first().firstOrNull { it.id == categoryId && !it.isArchived }?.kind
+
     private fun categoryKindFor(type: TransactionType): CategoryKind? = when (type) {
         TransactionType.EXPENSE, TransactionType.REFUND -> CategoryKind.EXPENSE
         TransactionType.INCOME -> CategoryKind.INCOME
@@ -237,7 +264,20 @@ class ProcessDetectionUseCase @Inject constructor(
  * Records a category the user chose so the categorisation engine can learn it. Called whenever
  * the user sets a category on a transaction with a merchant.
  */
-class LearnFromUserCategoryUseCase @Inject constructor(private val merchants: MerchantRepository) {
+class LearnFromUserCategoryUseCase @Inject constructor(
+    private val merchants: MerchantRepository,
+    private val clock: Clock = Clock.systemUTC(),
+) {
+    /**
+     * Remembers how the user settled a detected transaction (kind, category, name) for its payee,
+     * so the next payment to or from them is filled in the same way.
+     */
+    suspend fun rememberPayee(txn: Transaction) {
+        val merchantId = txn.merchantId ?: return
+        val existing = merchants.payeeMemory(merchantId, txn.direction)
+        PayeeMemoryPolicy.learn(existing, txn, clock.instant())?.let { merchants.savePayeeMemory(it) }
+    }
+
     suspend operator fun invoke(merchantName: String?, categoryId: Long, subcategoryId: Long?) {
         val key = merchantName?.let(MerchantNormalizer::key)?.takeIf { it.isNotBlank() } ?: return
         val existing = merchants.observeRules().first()

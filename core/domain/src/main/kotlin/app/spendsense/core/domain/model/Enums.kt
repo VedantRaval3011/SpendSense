@@ -49,7 +49,15 @@ enum class ReviewReason {
     CONFLICTING_SOURCES,
 }
 
-enum class ReviewResolution { CONFIRMED, EDITED_AND_CONFIRMED, REJECTED, MERGED_AS_DUPLICATE }
+enum class ReviewResolution {
+    CONFIRMED,
+    EDITED_AND_CONFIRMED,
+    REJECTED,
+    MERGED_AS_DUPLICATE,
+
+    /** Confirmed by the app under the user's approval setting; listed so the user can check it. */
+    AUTO_APPROVED,
+}
 
 /**
  * How the current category was chosen, in priority order (highest first).

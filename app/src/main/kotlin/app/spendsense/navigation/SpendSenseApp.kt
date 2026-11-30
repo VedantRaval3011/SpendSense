@@ -57,6 +57,7 @@ import app.spendsense.feature.review.AutomationScreen
 import app.spendsense.feature.review.ExportScreen
 import app.spendsense.feature.review.ImportExportScreen
 import app.spendsense.feature.review.ImportStatementScreen
+import app.spendsense.feature.review.PayeesScreen
 import app.spendsense.feature.review.ReviewQueueScreen
 import app.spendsense.feature.review.TryMessageScreen
 import app.spendsense.feature.settings.PreferencesScreen
@@ -154,6 +155,7 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
                     onExport = { navController.navigate(Routes.EXPORT) },
                 )
             }
+            composable(Routes.PAYEES) { PayeesScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.EXPORT) { ExportScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.SECURITY) { SecurityScreen(onBack = { navController.popBackStack() }) }
             composable(Routes.PREFERENCES) { PreferencesScreen(onBack = { navController.popBackStack() }) }
@@ -168,6 +170,7 @@ fun SpendSenseApp(navController: NavHostController = rememberNavController()) {
                     onBack = { navController.popBackStack() },
                     onOpenQueue = { navController.navigate(Routes.REVIEW) },
                     onTryMessage = { navController.navigate(Routes.TRY_MESSAGE) },
+                    onOpenPayees = { navController.navigate(Routes.PAYEES) },
                 )
             }
             composable(Routes.REVIEW) {

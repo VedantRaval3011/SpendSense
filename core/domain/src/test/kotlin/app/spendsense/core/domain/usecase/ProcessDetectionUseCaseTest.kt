@@ -21,6 +21,7 @@ import app.spendsense.core.testing.FakeCategoryRepository
 import app.spendsense.core.testing.FakeMerchantRepository
 import app.spendsense.core.testing.FakeReviewRepository
 import app.spendsense.core.testing.FakeTransactionRepository
+import app.spendsense.core.testing.FakeUserPreferencesRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.time.Clock
@@ -47,7 +48,7 @@ class ProcessDetectionUseCaseTest {
     )
     private val merchants = FakeMerchantRepository()
     private val reviews = FakeReviewRepository(transactions)
-    private val process = ProcessDetectionUseCase(transactions, accounts, categories, merchants, reviews, Clock.fixed(T0, ist), ist)
+    private val process = ProcessDetectionUseCase(transactions, accounts, categories, merchants, reviews, Clock.fixed(T0, ist), ist, FakeUserPreferencesRepository())
 
     @Test
     fun knownMerchantPurchaseIsConfirmedAndCategorised() = runBlocking<Unit> {

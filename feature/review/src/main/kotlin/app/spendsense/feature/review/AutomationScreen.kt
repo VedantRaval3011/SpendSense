@@ -32,6 +32,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +50,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.spendsense.core.domain.model.ApprovalMode
 import app.spendsense.core.ui.security.AppLockBridge
 
 private val SMS_PERMISSIONS = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
@@ -62,6 +64,7 @@ fun AutomationScreen(
     onBack: () -> Unit,
     onOpenQueue: () -> Unit,
     onTryMessage: () -> Unit,
+    onOpenPayees: () -> Unit,
     viewModel: AutomationViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -149,6 +152,18 @@ fun AutomationScreen(
                 modifier = Modifier.padding(16.dp),
             )
 
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            ApprovalSection(
+                mode = state.approvalMode,
+                approvableNow = state.approvableNow,
+                rememberedPayees = state.rememberedPayees,
+                message = state.message,
+                onModeChange = viewModel::setApprovalMode,
+                onApproveNow = viewModel::approveWaitingNow,
+                onMessageShown = viewModel::messageShown,
+                onOpenPayees = onOpenPayees,
+            )
+
             if (state.smsSupported) {
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 PastSmsScan(
@@ -206,6 +221,64 @@ fun AutomationScreen(
         )
         null -> Unit
     }
+}
+
+@Composable
+private fun ApprovalSection(
+    mode: ApprovalMode,
+    approvableNow: Int,
+    rememberedPayees: Int,
+    message: String?,
+    onModeChange: (ApprovalMode) -> Unit,
+    onApproveNow: () -> Unit,
+    onMessageShown: () -> Unit,
+    onOpenPayees: () -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Approve automatically", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "SpendSense remembers what you choose for each person or shop (the kind of transaction, the category and any name you " +
+                "give them) and fills it in next time.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        listOf(
+            ApprovalMode.OFF to ("Ask me" to "Everything uncertain waits in the review queue. Remembered choices are filled in, ready for one tap."),
+            ApprovalMode.REMEMBERED to ("For people and shops I've decided before" to "Approved straight away when you've chosen for this payee before."),
+            ApprovalMode.EVERYTHING_SAFE to ("Everything that's safe" to "Also new payees. You can fix anything later."),
+        ).forEach { (option, texts) ->
+            Row(
+                Modifier.fillMaxWidth().clickable { onModeChange(option) }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = mode == option, onClick = { onModeChange(option) })
+                Column(Modifier.weight(1f)) {
+                    Text(texts.first, style = MaterialTheme.typography.bodyLarge)
+                    Text(texts.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Text(
+            "Never approved automatically: possible duplicates, messages that disagree with each other, and transactions whose account " +
+                "or kind is unknown. Everything approved for you is listed in Review for 7 days, where you can change it.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (mode != ApprovalMode.OFF && approvableNow > 0) {
+            Button(onClick = onApproveNow, modifier = Modifier.padding(top = 4.dp)) {
+                Text(if (approvableNow == 1) "Approve the 1 waiting now" else "Approve the $approvableNow waiting now")
+            }
+        }
+        message?.let {
+            Text(it, color = MaterialTheme.colorScheme.primary)
+            androidx.compose.runtime.LaunchedEffect(it) { kotlinx.coroutines.delay(4_000); onMessageShown() }
+        }
+    }
+    ListItem(
+        modifier = Modifier.clickable(onClick = onOpenPayees),
+        headlineContent = { Text("Remembered payees") },
+        supportingContent = { Text(if (rememberedPayees == 0) "Nothing remembered yet" else "$rememberedPayees remembered. See or forget them") },
+    )
 }
 
 @Composable

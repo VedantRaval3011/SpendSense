@@ -14,6 +14,9 @@ import app.spendsense.core.domain.model.Subcategory
 import app.spendsense.core.domain.model.Transaction
 import app.spendsense.core.domain.model.TransactionStatus
 import app.spendsense.core.domain.model.ImportHistory
+import app.spendsense.core.domain.model.ApprovalMode
+import app.spendsense.core.domain.model.PayeeMemory
+import app.spendsense.core.domain.model.Direction
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -97,6 +100,13 @@ interface MerchantRepository {
     suspend fun insertRule(rule: MerchantRule): Long
     suspend fun updateRule(rule: MerchantRule)
     suspend fun deleteRule(id: Long)
+
+    suspend fun payeeMemory(merchantId: Long, direction: Direction): PayeeMemory?
+
+    /** Inserts or replaces the memory for its merchant and direction. */
+    suspend fun savePayeeMemory(memory: PayeeMemory)
+    fun observePayeeMemories(): Flow<List<PayeeMemory>>
+    suspend fun forgetPayee(id: Long)
 }
 
 interface ReviewRepository {
@@ -105,6 +115,9 @@ interface ReviewRepository {
     suspend fun forTransaction(transactionId: Long): DetectionReview?
     suspend fun byId(id: Long): DetectionReview?
     suspend fun create(review: DetectionReview): Long
+
+    /** Reviews closed with [resolution] since [since], newest first ("approved automatically"). */
+    fun observeResolvedSince(resolution: ReviewResolution, since: Instant): Flow<List<DetectionReview>>
 
     /** Closes the review (deleting its excerpt) and sets the transaction's status, atomically. */
     suspend fun resolve(reviewId: Long, resolution: ReviewResolution, transactionStatus: TransactionStatus)
@@ -141,6 +154,8 @@ data class UserPreferences(
     val lockTimeoutSeconds: Int = 0,
     /** Block screenshots and screen recording of the app (off by default: screenshots are useful). */
     val blockScreenshots: Boolean = false,
+    /** Off by default: uncertain detections wait for the user. */
+    val approvalMode: ApprovalMode = ApprovalMode.OFF,
 )
 
 interface UserPreferencesRepository {
@@ -152,6 +167,7 @@ interface UserPreferencesRepository {
     suspend fun setPinnedAccount(accountId: Long?)
     suspend fun setLockTimeoutSeconds(seconds: Int)
     suspend fun setBlockScreenshots(enabled: Boolean)
+    suspend fun setApprovalMode(mode: ApprovalMode)
 }
 
 /**

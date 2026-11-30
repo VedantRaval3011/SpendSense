@@ -34,7 +34,7 @@ class CaptureProcessorTest {
     private val transactions = FakeTransactionRepository()
     private val accounts = FakeAccountRepository(listOf(hdfc), transactions)
     private val prefs = FakeUserPreferencesRepository(UserPreferences(notificationCaptureEnabled = true, smsCaptureEnabled = true))
-    private val process = ProcessDetectionUseCase(transactions, accounts, FakeCategoryRepository(), FakeMerchantRepository(), FakeReviewRepository(transactions), clock, ist)
+    private val process = ProcessDetectionUseCase(transactions, accounts, FakeCategoryRepository(), FakeMerchantRepository(), FakeReviewRepository(transactions), clock, ist, prefs)
     private val capture = CaptureProcessor(prefs, process, ist)
 
     private val at = Instant.parse("2026-11-30T04:10:00Z")

@@ -104,3 +104,41 @@ fun MerchantRule.asEntity(createdAt: Long, updatedAt: Long) = MerchantRuleEntity
     createdAt = createdAt,
     updatedAt = updatedAt,
 )
+
+/** What the user decided for a payee in one direction (added in schema v2). */
+@Entity(
+    tableName = "payee_memory",
+    foreignKeys = [
+        ForeignKey(entity = MerchantEntity::class, parentColumns = ["id"], childColumns = ["merchant_id"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = CategoryEntity::class, parentColumns = ["id"], childColumns = ["category_id"], onDelete = ForeignKey.SET_NULL),
+        ForeignKey(entity = SubcategoryEntity::class, parentColumns = ["id"], childColumns = ["subcategory_id"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [
+        Index(value = ["merchant_id", "direction"], unique = true),
+        Index(value = ["category_id"]),
+        Index(value = ["subcategory_id"]),
+    ],
+)
+data class PayeeMemoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "merchant_id") val merchantId: Long,
+    val direction: app.spendsense.core.domain.model.Direction,
+    @ColumnInfo(name = "transaction_type") val type: app.spendsense.core.domain.model.TransactionType,
+    @ColumnInfo(name = "category_id") val categoryId: Long?,
+    @ColumnInfo(name = "subcategory_id") val subcategoryId: Long?,
+    @ColumnInfo(name = "display_name") val displayName: String?,
+    @ColumnInfo(name = "times_confirmed") val timesConfirmed: Int,
+    @ColumnInfo(name = "last_confirmed_at") val lastConfirmedAt: Long,
+)
+
+fun PayeeMemoryEntity.asExternalModel() = app.spendsense.core.domain.model.PayeeMemory(
+    id = id, merchantId = merchantId, direction = direction, type = type, categoryId = categoryId,
+    subcategoryId = subcategoryId, displayName = displayName, timesConfirmed = timesConfirmed,
+    lastConfirmedAt = java.time.Instant.ofEpochMilli(lastConfirmedAt),
+)
+
+fun app.spendsense.core.domain.model.PayeeMemory.asEntity() = PayeeMemoryEntity(
+    id = id, merchantId = merchantId, direction = direction, type = type, categoryId = categoryId,
+    subcategoryId = subcategoryId, displayName = displayName, timesConfirmed = timesConfirmed,
+    lastConfirmedAt = lastConfirmedAt.toEpochMilli(),
+)

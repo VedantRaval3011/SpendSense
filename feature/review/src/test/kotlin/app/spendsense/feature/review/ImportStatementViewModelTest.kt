@@ -13,6 +13,7 @@ import app.spendsense.core.testing.FakeImportRepository
 import app.spendsense.core.testing.FakeMerchantRepository
 import app.spendsense.core.testing.FakeReviewRepository
 import app.spendsense.core.testing.FakeTransactionRepository
+import app.spendsense.core.testing.FakeUserPreferencesRepository
 import app.spendsense.core.testing.MainDispatcherRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -41,8 +42,7 @@ class ImportStatementViewModelTest {
     private val accounts = FakeAccountRepository(listOf(hdfc), transactions)
     private val imports = FakeImportRepository()
     private val process = ProcessDetectionUseCase(
-        transactions, accounts, FakeCategoryRepository(), FakeMerchantRepository(), FakeReviewRepository(transactions), clock, ist,
-    )
+        transactions, accounts, FakeCategoryRepository(), FakeMerchantRepository(), FakeReviewRepository(transactions), clock, ist, FakeUserPreferencesRepository(),)
 
     private val layouts = FakeImportLayoutRepository()
 

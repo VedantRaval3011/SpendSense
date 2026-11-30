@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import app.spendsense.core.domain.model.ApprovalMode
 import app.spendsense.core.domain.repository.UserPreferences
 import app.spendsense.core.domain.repository.UserPreferencesRepository
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +43,7 @@ internal class DataStoreUserPreferencesRepository internal constructor(
             pinnedAccountId = prefs[PINNED_ACCOUNT],
             lockTimeoutSeconds = prefs[LOCK_TIMEOUT] ?: 0,
             blockScreenshots = prefs[BLOCK_SCREENSHOTS] ?: false,
+            approvalMode = prefs[APPROVAL_MODE]?.let { name -> ApprovalMode.entries.firstOrNull { it.name == name } } ?: ApprovalMode.OFF,
         )
     }
 
@@ -65,6 +67,10 @@ internal class DataStoreUserPreferencesRepository internal constructor(
         store.edit { it[LOCK_TIMEOUT] = seconds.coerceAtLeast(0) }
     }
 
+    override suspend fun setApprovalMode(mode: ApprovalMode) {
+        store.edit { it[APPROVAL_MODE] = mode.name }
+    }
+
     override suspend fun setBlockScreenshots(enabled: Boolean) {
         store.edit { it[BLOCK_SCREENSHOTS] = enabled }
     }
@@ -81,6 +87,7 @@ internal class DataStoreUserPreferencesRepository internal constructor(
         val CAPTURE_SMS = booleanPreferencesKey("capture_sms")
         val LOCK_TIMEOUT = intPreferencesKey("lock_timeout_seconds")
         val PINNED_ACCOUNT = longPreferencesKey("pinned_account_id")
+        val APPROVAL_MODE = stringPreferencesKey("approval_mode")
         val BLOCK_SCREENSHOTS = booleanPreferencesKey("block_screenshots")
     }
 }
