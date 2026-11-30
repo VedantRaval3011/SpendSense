@@ -30,12 +30,42 @@ internal object AmountExtractor {
 
 internal enum class Side { DEBIT, CREDIT }
 
+/**
+ * Phrases where the user is the one being paid: "Ravi paid ₹1 to you", "Ravi sent you Rs 1",
+ * "₹1 transferred to you". Checked before the debit words, which they contain.
+ */
+internal object ToYou {
+    private const val AMOUNT = """(?:(?:rs\.?|inr|₹)\s*[\d,]+(?:\.\d{1,2})?\s*)?"""
+    val pattern = Regex("""(?i)\b(?:paid|sent|transferred|credited|gave|has\s+sent|has\s+paid)\s+$AMOUNT(?:successfully\s+)?(?:to\s+)?(?:you|u)\b(?!r)""")
+
+    /** "Ravi Kumar paid you ₹1" → "Ravi Kumar"; null when no name comes before the verb. */
+    private val payerBefore = Regex("""(?i)^\s*(?:[^:]{0,20}:\s*)?([A-Za-z][A-Za-z .&'\-]{1,40}?)\s+(?:has\s+)?(?:paid|sent|transferred|gave)\b""")
+    private val payerFrom = Regex("""(?i)\b(?:from|by)\s+(?!your\b|a/?c\b|acc)([A-Za-z][A-Za-z0-9 .&'@\-]{1,40}?)(?=\s+(?:on|via|in|to|ref|upi)\b|[.,!·]|$)""")
+
+    fun matches(text: String) = pattern.containsMatchIn(text)
+
+    /** Title and text arrive joined with "·"; each part is checked on its own. */
+    fun payer(text: String): String? {
+        val parts = text.split('·', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+        val found = parts.firstNotNullOfOrNull { payerFrom.find(it)?.groupValues?.get(1) }
+            ?: parts.firstNotNullOfOrNull { payerBefore.find(it)?.groupValues?.get(1) }
+        return found?.trim()?.takeUnless { SelfWords.isSelf(it) || it.lowercase().startsWith("you ") }
+    }
+}
+
+/** Words that mean the user themself, never a merchant or another person. */
+internal object SelfWords {
+    private val words = setOf("you", "u", "your", "yourself", "self", "me", "myself", "own account", "your account")
+    fun isSelf(text: String) = text.trim().lowercase().trimEnd('.', '!', ',') in words
+}
+
 /** Which way money moved for the user's account: the first debit or credit word wins. */
 internal object DirectionDetector {
     private val debit = Regex("""(?i)\b(debited|dr\b\.?|spent|paid|sent|withdrawn|withdrawal|purchase[ds]?|debit of|deducted)""")
     private val credit = Regex("""(?i)\b(credited|cr\b\.?|received|deposited|refund(ed)?|reversed|reversal)""")
 
     fun detect(body: String): Side? {
+        if (ToYou.matches(body)) return Side.CREDIT
         val d = debit.find(body)?.range?.first
         val c = credit.find(body)?.range?.first
         return when {
@@ -96,7 +126,7 @@ internal object CounterpartyExtractor {
 
     private fun isNoise(text: String): Boolean {
         val lower = text.lowercase()
-        return lower.startsWith("your ") || lower.matches(Regex("""(a/?c|acc|account|card|upi|neft|imps|rtgs|bank|rs|inr)\b.*""")) ||
+        return SelfWords.isSelf(text) || lower.startsWith("your ") || lower.matches(Regex("""(a/?c|acc|account|card|upi|neft|imps|rtgs|bank|rs|inr)\b.*""")) ||
             lower.all { it.isDigit() || it == ' ' }
     }
 

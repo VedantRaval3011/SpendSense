@@ -22,9 +22,11 @@ class NotificationParser {
         Filters.reasonToIgnore(text)?.let { return ParseResult.Ignored(it) }
         val amount = AmountExtractor.find(text) ?: return ParseResult.Ignored(IgnoreReason.NO_AMOUNT)
 
-        val paid = paidTo.find(text)
+        val paid = paidTo.find(text)?.takeUnless { SelfWords.isSelf(it.groupValues[1]) }
         val received = receivedFrom.find(text)
         val (side, name) = when {
+            // "Ravi paid ₹1 to you": the user was paid. Checked first: it also looks like "paid … to".
+            ToYou.matches(text) -> Side.CREDIT to ToYou.payer(text)
             paid != null && (received == null || paid.range.first < received.range.first) -> Side.DEBIT to paid.groupValues[1]
             received != null -> Side.CREDIT to received.groupValues[1]
             else -> (DirectionDetector.detect(text) ?: return ParseResult.Ignored(IgnoreReason.NO_DIRECTION)) to null

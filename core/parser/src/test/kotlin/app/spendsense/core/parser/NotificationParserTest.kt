@@ -64,4 +64,40 @@ class NotificationParserTest {
         val b = parser.parse(NotificationMessage(gpay, null, "Paid ₹20.00 to Chai Wala", now.plusSeconds(120))) as ParseResult.Parsed
         assertNotEquals(a.detection.fingerprint, b.detection.fingerprint)
     }
+
+    /** Money paid to the user, worded as "paid … to you": never a payment to someone called "You". */
+    @Test
+    fun paymentsToYouAreMoneyIn() {
+        val cases = mapOf(
+            ("Ravi Kumar paid ₹1.00 to you" to null) to "Ravi Kumar",
+            ("Payment received" to "Ravi Kumar has sent ₹1 to you") to "Ravi Kumar",
+            ("Ravi Kumar paid you ₹1.00" to null) to "Ravi Kumar",
+            ("₹1 sent to you" to "from Ravi Kumar") to "Ravi Kumar",
+            ("You received ₹1.00" to "Ravi Kumar sent you money") to "Ravi Kumar",
+        )
+        for ((texts, payer) in cases) {
+            val d = parse(gpay, texts.first, texts.second)
+            assertEquals(Direction.CREDIT, d.direction, texts.toString())
+            assertEquals(DetectionKind.TRANSFER_IN, d.kind, texts.toString())
+            assertEquals(100L, d.amount.minorUnits, texts.toString())
+            assertEquals(payer, d.counterparty, texts.toString())
+        }
+    }
+
+    @Test
+    fun noNameMeansNoCounterpartyRatherThanYou() {
+        val d = parse("com.phonepe.app", "₹1 paid to you", null)
+        assertEquals(Direction.CREDIT, d.direction)
+        assertEquals(null, d.counterparty)
+    }
+
+    @Test
+    fun yourOwnPaymentsStillGoOut() {
+        val d = parse(gpay, "Paid ₹1.00 to Yuvraj", null)
+        assertEquals(Direction.DEBIT, d.direction, "\"Yuvraj\" starts with \"Yu\" but is not \"you\"")
+        assertEquals("Yuvraj", d.counterparty)
+        val e = parse(gpay, "You paid ₹50.00 to Swiggy", null)
+        assertEquals(Direction.DEBIT, e.direction)
+        assertEquals("Swiggy", e.counterparty)
+    }
 }

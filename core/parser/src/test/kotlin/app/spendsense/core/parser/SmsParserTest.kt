@@ -257,4 +257,19 @@ class SmsParserTest {
         val d = parse("AX-HDFCBK", "Rs.80.00 spent at UBER on HDFC Bank Card XX1234 on 20-11-26. Not you? Call 1800000000. Never share OTP.")
         assertEquals(DetectionKind.PURCHASE, d.kind)
     }
+
+    @Test
+    fun smsSayingSomeoneSentMoneyToYouIsACredit() {
+        val d = parse("AX-HDFCBK", "RAVI KUMAR has sent Rs.1.00 to you. Credited to HDFC Bank A/c XX1234 on 30-11-26. UPI Ref 612300000001")
+        assertEquals(Direction.CREDIT, d.direction)
+        assertEquals("RAVI KUMAR", d.counterparty)
+        assertEquals("1234", d.accountSuffix)
+    }
+
+    @Test
+    fun youIsNeverAPayee() {
+        val d = parse("JD-KOTAKB", "Rs.1.00 transferred to you from A/c XX9999 of RAVI KUMAR. Credited to Kotak Bank A/c XX3456 on 30-11-26.")
+        assertEquals(Direction.CREDIT, d.direction)
+        assertTrue(d.counterparty == null || !d.counterparty!!.equals("you", ignoreCase = true), d.counterparty.toString())
+    }
 }

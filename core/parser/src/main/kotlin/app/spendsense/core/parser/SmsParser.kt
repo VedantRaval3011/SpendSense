@@ -31,7 +31,11 @@ class SmsParser(private val zone: ZoneId = ZoneId.systemDefault()) {
         val accounts = AccountExtractor.findAll(body)
         val own = accounts.firstOrNull()
         val other = accounts.drop(1).firstOrNull()
-        val counterparty = CounterpartyExtractor.find(body)
+        val counterparty = if (ToYou.matches(body)) {
+            ToYou.payer(body)?.let { CounterpartyExtractor.Found(it, CounterpartyExtractor.Style.PAYER) }
+        } else {
+            CounterpartyExtractor.find(body)
+        }
         val method = paymentMethod(body, own?.isCard == true)
         val (kind, kindConfidence) = Kinds.classify(body, side, counterparty, method, own?.isCard == true)
         val date = DateExtractor.find(body, message.receivedAt, zone)
