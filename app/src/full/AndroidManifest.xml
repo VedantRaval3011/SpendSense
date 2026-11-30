@@ -6,6 +6,9 @@
         turns SMS reading on and grants permission. SEND_SMS is never requested; the Play build
         has none of this.
     -->
+    <!-- SMS needs a phone, but the app works without one (statements, manual entry). -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_SMS" />
 
