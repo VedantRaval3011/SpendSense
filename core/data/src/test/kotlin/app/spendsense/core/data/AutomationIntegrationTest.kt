@@ -29,6 +29,7 @@ import app.spendsense.core.domain.usecase.LearnFromUserCategoryUseCase
 import app.spendsense.core.domain.usecase.ProcessDetectionUseCase
 import app.spendsense.core.domain.usecase.ProcessOutcome
 import app.spendsense.core.domain.usecase.SaveTransactionUseCase
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -130,7 +131,9 @@ class AutomationIntegrationTest {
         val third = assertIs<ProcessOutcome.Created>(process(detection(DetectionKind.PURCHASE, 60, at = t0.plus(Duration.ofDays(2)), counterparty = "sharma general store", fp = "c")))
         val learned = transactions.get(third.transactionId)!!
         assertEquals(groceries, learned.categoryId)
-        assertEquals(CategorySource.LEARNED, learned.categorySource)
-        assertNull(reviews.forTransaction(third.transactionId), "learned category is certain enough")
+        // The user's choice for this payee is remembered and outranks a learned keyword rule.
+        assertEquals(CategorySource.MERCHANT_PREFERENCE, learned.categorySource)
+        assertNull(reviews.forTransaction(third.transactionId), "remembered category is certain enough")
+        assertEquals(groceries, merchants.observePayeeMemories().first().single().categoryId, "stored in the real database")
     }
 }
