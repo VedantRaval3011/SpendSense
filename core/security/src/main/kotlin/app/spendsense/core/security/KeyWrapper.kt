@@ -4,6 +4,9 @@ package app.spendsense.core.security
 interface KeyWrapper {
     fun wrap(plaintext: ByteArray): SealedBox
     fun unwrap(box: SealedBox): ByteArray
+
+    /** Deletes the key for good. Anything it protected can never be read again. */
+    fun destroy() {}
 }
 
 class SealedBox(val iv: ByteArray, val ciphertext: ByteArray)

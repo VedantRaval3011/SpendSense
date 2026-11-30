@@ -22,6 +22,10 @@ object Routes {
     const val REVIEW = "review"
     const val TRY_MESSAGE = "automation/try-sms"
     const val IMPORT = "import"
+    const val IMPORT_EXPORT = "import-export"
+    const val EXPORT = "export"
+    const val SECURITY = "security"
+    const val PREFERENCES = "preferences"
     const val CATEGORY_EDITOR = "categories/edit/{categoryId}?kind={kind}"
 
     fun accountEditor(id: Long = 0) = "accounts/edit/$id"

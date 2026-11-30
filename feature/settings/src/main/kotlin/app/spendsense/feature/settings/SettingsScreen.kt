@@ -47,6 +47,8 @@ fun defaultSettingsEntries(
     onCategories: (() -> Unit)? = null,
     onAutomation: (() -> Unit)? = null,
     onImport: (() -> Unit)? = null,
+    onSecurity: (() -> Unit)? = null,
+    onPreferences: (() -> Unit)? = null,
 ): List<SettingsEntry> = listOf(
     SettingsEntry(
         "Accounts", "Bank accounts, cards, cash wallets and opening balances", Icons.Filled.AccountCircle,
@@ -61,11 +63,17 @@ fun defaultSettingsEntries(
         availability = if (onAutomation == null) "Not available" else null, onClick = onAutomation,
     ),
     SettingsEntry(
-        "Import / export", "Import bank statements (CSV). Export of your data comes in step 1.7", Icons.Filled.Share,
+        "Import / export", "Import bank statements (Excel or CSV), export your transactions", Icons.Filled.Share,
         availability = if (onImport == null) "Not available" else null, onClick = onImport,
     ),
-    SettingsEntry("Security", "Biometric app lock", Icons.Filled.Lock, "Coming in step 1.7"),
-    SettingsEntry("Preferences", "Currency INR · the last account you used is preselected", Icons.Filled.Settings, "More options in step 1.7"),
+    SettingsEntry(
+        "Security & privacy", "App lock, screenshots, delete all data", Icons.Filled.Lock,
+        availability = if (onSecurity == null) "Not available" else null, onClick = onSecurity,
+    ),
+    SettingsEntry(
+        "Preferences", "Default account, currency", Icons.Filled.Settings,
+        availability = if (onPreferences == null) "Not available" else null, onClick = onPreferences,
+    ),
     SettingsEntry("Backup", "Encrypted backup file you control", Icons.Filled.Refresh, "Coming in Phase 4"),
 )
 
@@ -78,7 +86,9 @@ fun SettingsScreen(
     onCategories: () -> Unit,
     onAutomation: () -> Unit,
     onImport: () -> Unit,
-    entries: List<SettingsEntry> = defaultSettingsEntries(onAccounts, onCategories, onAutomation, onImport),
+    onSecurity: () -> Unit,
+    onPreferences: () -> Unit,
+    entries: List<SettingsEntry> = defaultSettingsEntries(onAccounts, onCategories, onAutomation, onImport, onSecurity, onPreferences),
 ) {
     Scaffold(
         topBar = {

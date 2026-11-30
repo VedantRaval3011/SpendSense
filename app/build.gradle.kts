@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "app.spendsense"
-        versionCode = 12
-        versionName = "0.9.2"
+        versionCode = 13
+        versionName = "0.10.0"
     }
 
     signingConfigs {

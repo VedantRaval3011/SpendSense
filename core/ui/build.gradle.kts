@@ -14,4 +14,8 @@ dependencies {
     api(libs.androidx.compose.material.iconsCore)
     api(libs.androidx.compose.ui)
     implementation(projects.core.domain)
+    // App lock: BiometricPrompt needs a FragmentActivity; the explicit fragment version keeps
+    // it in step with the activity library Compose uses.
+    api(libs.androidx.biometric)
+    api(libs.androidx.fragment.ktx)
 }

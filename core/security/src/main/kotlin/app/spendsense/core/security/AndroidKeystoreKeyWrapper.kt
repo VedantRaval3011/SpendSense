@@ -29,6 +29,11 @@ class AndroidKeystoreKeyWrapper(private val alias: String = DEFAULT_ALIAS) : Key
         return cipher.doFinal(box.ciphertext)
     }
 
+    override fun destroy() {
+        val store = keyStore()
+        if (store.containsAlias(alias)) store.deleteEntry(alias)
+    }
+
     private fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
     private fun existingKey(): SecretKey? =

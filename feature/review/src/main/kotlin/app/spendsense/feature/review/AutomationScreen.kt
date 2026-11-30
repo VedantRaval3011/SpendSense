@@ -49,6 +49,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.spendsense.core.ui.security.AppLockBridge
 
 private val SMS_PERMISSIONS = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS)
 private const val LISTENER = "app.spendsense.capture.PaymentNotificationListener"
@@ -305,6 +306,7 @@ private fun hasSmsPermission(context: Context): Boolean =
     SMS_PERMISSIONS.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
 private fun openNotificationAccess(context: Context) {
+    AppLockBridge.leavingOnPurpose()
     val detail = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
             .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, ComponentName(context.packageName, LISTENER).flattenToString())
@@ -318,6 +320,7 @@ private fun openNotificationAccess(context: Context) {
 }
 
 private fun openAppInfo(context: Context) {
+    AppLockBridge.leavingOnPurpose()
     runCatching {
         context.startActivity(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))

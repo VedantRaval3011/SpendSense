@@ -11,6 +11,8 @@ import app.spendsense.core.data.repository.RoomTransactionRepository
 import app.spendsense.core.domain.repository.AccountRepository
 import app.spendsense.core.domain.repository.CategoryRepository
 import app.spendsense.core.domain.repository.MerchantRepository
+import app.spendsense.core.data.AndroidDataEraser
+import app.spendsense.core.domain.repository.DataEraser
 import app.spendsense.core.domain.repository.ImportLayoutRepository
 import app.spendsense.core.domain.repository.ImportRepository
 import app.spendsense.core.domain.repository.ReviewRepository
@@ -49,6 +51,9 @@ internal abstract class DataModule {
 
     @Binds
     abstract fun bindsImportLayoutRepository(impl: DataStoreImportLayoutRepository): ImportLayoutRepository
+
+    @Binds
+    abstract fun bindsDataEraser(impl: AndroidDataEraser): DataEraser
 
     @Binds
     abstract fun bindsUserPreferencesRepository(impl: DataStoreUserPreferencesRepository): UserPreferencesRepository

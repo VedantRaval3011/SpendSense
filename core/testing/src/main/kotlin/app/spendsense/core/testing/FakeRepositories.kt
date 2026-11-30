@@ -162,6 +162,15 @@ class FakeUserPreferencesRepository(initial: UserPreferences = UserPreferences()
     override suspend fun setSmsCaptureEnabled(enabled: Boolean) {
         state.value = state.value.copy(smsCaptureEnabled = enabled)
     }
+    override suspend fun setPinnedAccount(accountId: Long?) {
+        state.value = state.value.copy(pinnedAccountId = accountId)
+    }
+    override suspend fun setLockTimeoutSeconds(seconds: Int) {
+        state.value = state.value.copy(lockTimeoutSeconds = seconds)
+    }
+    override suspend fun setBlockScreenshots(enabled: Boolean) {
+        state.value = state.value.copy(blockScreenshots = enabled)
+    }
 }
 
 class FakeMerchantRepository : MerchantRepository {

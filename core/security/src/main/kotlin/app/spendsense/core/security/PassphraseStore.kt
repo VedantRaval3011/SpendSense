@@ -23,6 +23,14 @@ class PassphraseStore(
 
     fun hasKey(): Boolean = file.exists()
 
+    /** Deletes the key file and the Keystore key that wraps it. Used by "Delete all data". */
+    @Synchronized
+    fun destroy() {
+        file.delete()
+        File(file.parentFile, "${file.name}.tmp").delete()
+        wrapper.destroy()
+    }
+
     @Synchronized
     fun getOrCreate(): ByteArray = if (file.exists()) read() else create()
 

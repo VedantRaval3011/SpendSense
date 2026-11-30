@@ -96,6 +96,12 @@ class TransactionEditorViewModelTest {
     }
 
     @Test
+    fun aPinnedAccountBeatsTheLastUsedOne() = runTest(UnconfinedTestDispatcher()) {
+        preferences.setPinnedAccount(1)
+        assertEquals(1L, ready(viewModel()).form!!.accountId)
+    }
+
+    @Test
     fun savingAnExpenseConfirmsItAndRemembersTheAccount() = runTest(UnconfinedTestDispatcher()) {
         val vm = viewModel()
         ready(vm)

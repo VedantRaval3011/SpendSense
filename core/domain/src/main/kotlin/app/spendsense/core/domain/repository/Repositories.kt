@@ -129,12 +129,18 @@ interface ImportLayoutRepository {
 data class UserPreferences(
     val currencyCode: String = "INR",
     val appLockEnabled: Boolean = false,
-    /** Account preselected in the Add Expense / Add Income forms. */
+    /** The last account used in the Add Expense / Add Income forms (updated on each save). */
     val defaultAccountId: Long? = null,
+    /** An account the user chose to always preselect; overrides [defaultAccountId] when set. */
+    val pinnedAccountId: Long? = null,
     /** Read payment confirmations from allowlisted UPI apps. Off until the user turns it on. */
     val notificationCaptureEnabled: Boolean = false,
     /** Read bank SMS (full build only). Off until the user turns it on and grants permission. */
     val smsCaptureEnabled: Boolean = false,
+    /** How long the app may stay in the background before it locks again. 0 = immediately. */
+    val lockTimeoutSeconds: Int = 0,
+    /** Block screenshots and screen recording of the app (off by default: screenshots are useful). */
+    val blockScreenshots: Boolean = false,
 )
 
 interface UserPreferencesRepository {
@@ -143,4 +149,15 @@ interface UserPreferencesRepository {
     suspend fun setDefaultAccount(accountId: Long?)
     suspend fun setNotificationCaptureEnabled(enabled: Boolean)
     suspend fun setSmsCaptureEnabled(enabled: Boolean)
+    suspend fun setPinnedAccount(accountId: Long?)
+    suspend fun setLockTimeoutSeconds(seconds: Int)
+    suspend fun setBlockScreenshots(enabled: Boolean)
+}
+
+/**
+ * Removes every trace of the user's data from the device: the encrypted database, its key, the
+ * Keystore key that protects it, and all settings. The app restarts empty afterwards.
+ */
+interface DataEraser {
+    suspend fun eraseEverything()
 }

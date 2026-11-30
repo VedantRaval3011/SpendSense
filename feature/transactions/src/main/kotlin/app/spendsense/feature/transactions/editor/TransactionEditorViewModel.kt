@@ -128,7 +128,8 @@ class TransactionEditorViewModel @Inject constructor(
     /** The last account the user saved with, if it still exists, otherwise the first one. */
     private suspend fun defaultAccount(): Long? {
         val active = accounts.observeAccounts(includeArchived = false).first()
-        val preferred = preferences.preferences.first().defaultAccountId
+        val prefs = preferences.preferences.first()
+        val preferred = prefs.pinnedAccountId ?: prefs.defaultAccountId
         return active.firstOrNull { it.id == preferred }?.id ?: active.firstOrNull()?.id
     }
 

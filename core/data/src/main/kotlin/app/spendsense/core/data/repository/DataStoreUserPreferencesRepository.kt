@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
@@ -38,6 +39,9 @@ internal class DataStoreUserPreferencesRepository internal constructor(
             defaultAccountId = prefs[DEFAULT_ACCOUNT],
             notificationCaptureEnabled = prefs[CAPTURE_NOTIFICATIONS] ?: false,
             smsCaptureEnabled = prefs[CAPTURE_SMS] ?: false,
+            pinnedAccountId = prefs[PINNED_ACCOUNT],
+            lockTimeoutSeconds = prefs[LOCK_TIMEOUT] ?: 0,
+            blockScreenshots = prefs[BLOCK_SCREENSHOTS] ?: false,
         )
     }
 
@@ -53,6 +57,18 @@ internal class DataStoreUserPreferencesRepository internal constructor(
         store.edit { it[CAPTURE_SMS] = enabled }
     }
 
+    override suspend fun setPinnedAccount(accountId: Long?) {
+        store.edit { if (accountId == null) it.remove(PINNED_ACCOUNT) else it[PINNED_ACCOUNT] = accountId }
+    }
+
+    override suspend fun setLockTimeoutSeconds(seconds: Int) {
+        store.edit { it[LOCK_TIMEOUT] = seconds.coerceAtLeast(0) }
+    }
+
+    override suspend fun setBlockScreenshots(enabled: Boolean) {
+        store.edit { it[BLOCK_SCREENSHOTS] = enabled }
+    }
+
     override suspend fun setDefaultAccount(accountId: Long?) {
         store.edit { prefs -> if (accountId == null) prefs.remove(DEFAULT_ACCOUNT) else prefs[DEFAULT_ACCOUNT] = accountId }
     }
@@ -63,5 +79,8 @@ internal class DataStoreUserPreferencesRepository internal constructor(
         val DEFAULT_ACCOUNT = longPreferencesKey("default_account_id")
         val CAPTURE_NOTIFICATIONS = booleanPreferencesKey("capture_notifications")
         val CAPTURE_SMS = booleanPreferencesKey("capture_sms")
+        val LOCK_TIMEOUT = intPreferencesKey("lock_timeout_seconds")
+        val PINNED_ACCOUNT = longPreferencesKey("pinned_account_id")
+        val BLOCK_SCREENSHOTS = booleanPreferencesKey("block_screenshots")
     }
 }

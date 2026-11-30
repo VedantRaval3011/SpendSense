@@ -48,6 +48,23 @@ expressions, each covered by a sample message in `SmsParserTest` / `Notification
 - **Notifications** are read only from an allowlist of UPI apps (Google Pay, PhonePe, Paytm,
   BHIM, Amazon Pay, CRED, MobiKwik).
 
+## App lock, export and erasing
+
+- **App lock** (`AppLockController` in `:app`, rules in `AppLockPolicy`, `:core:domain`): locks on
+  a cold start and after the chosen time in the background (immediately, 1, 5 or 30 minutes).
+  Unlocking uses `BiometricPrompt` with weak biometrics or the phone's own PIN/pattern/password;
+  the app keeps no PIN of its own. Trips to system screens the app opens itself (the phone's PIN
+  screen, file pickers, settings) are excused through `AppLockBridge`, so they don't lock the user
+  out. The app stays composed under the lock screen (hidden from accessibility) so unlocking
+  returns to the same screen. With the lock on, the recent-apps preview is blank on Android 13+.
+  "Block screenshots" (FLAG_SECURE) is separate and off by default.
+- **Export** (`TransactionCsv`, `ExportTransactionsUseCase`): UTF-8 CSV with BOM, one row per
+  transaction (one per split), signed amounts, formula-like text neutralised with an apostrophe.
+  Written once to a file the user picks; SpendSense keeps no copy.
+- **Delete all data** (`AndroidDataEraser`): typed confirmation (and unlock, when the lock is on);
+  closes and deletes the database, destroys the key file and the Keystore key, deletes settings
+  and caches, then restarts the app in a fresh process.
+
 ## Automatic capture
 
 Two builds (`distribution` flavour): **full**, sideloaded, may read bank SMS; **play**, for Google

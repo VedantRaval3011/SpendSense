@@ -17,7 +17,7 @@ subcategories, edit and delete, summaries, balances, category analytics, offline
 | 1.4 ✔ | `:feature:transactions`: add/edit/delete expense and income with amount, merchant, category, subcategory, account, date, payment method, description, notes; transfers, card payments, loan repayments; splits; refund of an expense; history with month switcher, search and type filters. (`:feature:income` arrives with recurring income in Phase 3; Add income uses the same editor.) | Form rules, editor and history ViewModels |
 | 1.5 ✔ | `:feature:accounts` (create, edit, archive, opening and calculated balances); `:feature:categories` (custom categories and subcategories, icons, colours, rename, archive, limits) | Balance display, category limits and precedence |
 | 1.6 ✔ | `:feature:dashboard`, `:feature:analytics` (basic): month summary, income vs expenses, savings rate, category breakdown with subcategories, 6-month trend, what was not counted, account balances, top categories and recent transactions on Home (charts drawn with Compose, see decision 0005) | Report calculations |
-| 1.7 | Security and data control: biometric app lock, CSV export, delete-all-data; `:feature:settings` | Lock state, export contents |
+| 1.7 | Security and data control: biometric app lock, CSV export, delete-all-data; `:feature:settings` | Lock state, export contents — **done:** lock with timeout and excused system screens, hidden recents preview, optional screenshot blocking, CSV export by period, delete all data with typed confirmation, pinned default account |
 | 1.8 | Real-device testing and fixes | Bug-fix regression tests |
 
 ## Phase 2: automation

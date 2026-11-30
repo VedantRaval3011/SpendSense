@@ -48,6 +48,7 @@ import app.spendsense.core.ui.component.LabelValueRow
 import app.spendsense.core.ui.component.PickerField
 import app.spendsense.core.ui.component.PickerOption
 import app.spendsense.core.ui.component.SectionCard
+import app.spendsense.core.ui.security.AppLockBridge
 import app.spendsense.core.ui.format.MoneyFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -71,13 +72,16 @@ fun ImportStatementScreen(
             viewModel.onFileChosen(displayName(context, uri)) { readBytes(context, uri) }
         }
     }
-    fun pick() = picker.launch(
-        arrayOf(
-            "text/csv", "text/comma-separated-values", "text/plain", "application/csv",
-            "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "application/octet-stream", "text/html", "*/*",
-        ),
-    )
+    fun pick() {
+        AppLockBridge.leavingOnPurpose()
+        picker.launch(
+            arrayOf(
+                "text/csv", "text/comma-separated-values", "text/plain", "application/csv",
+                "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/octet-stream", "text/html", "*/*",
+            ),
+        )
+    }
 
     Scaffold(
         topBar = {
